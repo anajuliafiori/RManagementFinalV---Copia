@@ -1,0 +1,950 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block content %}
+{% include "gestao/menu_lateral.html" %}
+<style>
+  body {
+    background: linear-gradient(145deg, #0d0d0d, #190029, #3b0a45);
+    background-attachment: fixed;
+    color: #fff;
+    font-family: 'Poppins', sans-serif;
+  }
+
+  .financeiro-container {
+    margin-top: 12vh;
+    margin-left: 40vw;
+    transition: margin-left 0.3s ease;
+    margin-right: 2vw;
+  }
+
+  .arquivos-botao-criar {
+    background-color: #8300E1;
+    color: white;
+    text-decoration: none;
+    padding: 10px 15px;
+    border-radius: 5px;
+    font-weight: bold;
+    border: none;
+    cursor: pointer;
+  }
+
+  .arquivos-botao-criar:hover {
+    background-color: #9411f1;
+  }
+
+  .arquivos-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 0;
+    border-bottom: 1px solid #3c1e57;
+  }
+
+  .arquivos-link-nome {
+    color: white !important;
+    text-decoration: none;
+    font-size: 18px;
+    margin-left: 10px;
+  }
+
+  .arquivos-acoes a {
+    color: #9933FF;
+    text-decoration: none;
+    font-size: 14px;
+  }
+
+  #modalCriarCategoria::backdrop,
+  #modalExcluirCategoria::backdrop {
+    background: rgba(0, 0, 0, 0.8);
+    backdrop-filter: blur(5px);
+  }
+
+  #modalCriarCategoria,
+  #modalExcluirCategoria,
+  #modalEditarCategoria {
+    margin: auto;
+    border: none;
+    padding: 0;
+    background: none;
+    box-shadow: none;
+    width: 90%;
+    max-width: 550px;
+    overflow-x: hidden;
+  }
+
+  .modal-base {
+    border: none;
+    border-radius: 20px;
+    padding: 0;
+    background: none;
+    box-shadow: none;
+    width: 608px;
+    max-width: 90%;
+  }
+
+  /* ================================ */
+  /* === CONTEÚDO PADRÃO DO MODAL === */
+  /* ================================ */
+  .modal-base-content {
+    background-color: #252538;
+    border-radius: 20px;
+    padding: 2.5rem;
+    box-shadow: 0 0 25px rgba(168, 85, 247, 0.5);
+    border-left: 4px solid #a855f7;
+    color: white;
+    position: relative;
+    text-align: center;
+  }
+
+  /* Botão X */
+  .modal-base-close {
+    position: absolute;
+    top: 15px;
+    right: 25px;
+    background: none;
+    border: none;
+    color: #fff;
+    font-size: 30px;
+    cursor: pointer;
+    line-height: 1;
+    opacity: 0.7;
+    transition: opacity 0.2s;
+  }
+
+  .modal-base-close:hover {
+    opacity: 1;
+  }
+
+  .novo-titulo {
+    font-size: 30px;
+    color: #fff;
+    margin: 25px 0;
+    text-align: center;
+    font-weight: 600;
+  }
+
+  .form-field {
+    margin-bottom: 10px;
+    text-align: left;
+    /* <-- Adicione esta linha */
+  }
+
+  .form-field label {
+    display: block;
+    text-align: left;
+    margin-bottom: 8px;
+    color: #fff;
+    font-weight: 500;
+  }
+
+  #nomeCategoria {
+    width: 100%;
+    padding: 12px 20px;
+    border-radius: 30px;
+    outline: none;
+    font-size: 16px;
+    background-color: #f5f5f5;
+    color: #000;
+    border: none;
+  }
+
+  #confirm-button-pasta {
+    background-color: #8300E1;
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 12px;
+    font-weight: 600;
+    font-size: 16px;
+    cursor: pointer;
+    transition: 0.3s;
+    text-transform: uppercase;
+    width: 120%;
+    margin-top: 10px;
+    margin-left: -1vw;
+  }
+
+  #confirm-button-pasta:hover {
+    background-color: #9933FF;
+  }
+
+  .link-fechar {
+    background: none;
+    border: none;
+    color: #c084fc;
+    text-decoration: none;
+    font-weight: 500;
+    display: block;
+    margin-top: 25px;
+    text-align: center;
+    cursor: pointer;
+    font-size: 16px;
+    transition: color 0.3s;
+  }
+
+  .link-fechar:hover {
+    color: #a855f7;
+  }
+
+  /* ================================ */
+  /* === MODAL DE EXCLUSÃO CORRIGIDO === */
+  /* ================================ */
+  .modal-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.8);
+    backdrop-filter: blur(5px);
+    display: none;
+    justify-content: center;
+    align-items: center;
+    z-index: 999;
+  }
+
+  .modal-box {
+    background: #1a0033;
+    padding: 2.5rem;
+    border-radius: 20px;
+    width: 90%;
+    max-width: 420px;
+    text-align: center;
+    color: white;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1rem;
+    border-left: 4px solid #a855f7;
+  }
+
+  .modal-box-danger {
+    background: #1a0033;
+  }
+
+  .text-danger {
+    color: #ff4d4d;
+  }
+
+  /* TEXTO DE CONFIRMAÇÃO - ESTILO EXATO DO SEGUNDO MODAL */
+  .confirm-text {
+    font-size: 1.1rem;
+    line-height: 1.5;
+    color: #f0f0f0;
+    margin: 0;
+  }
+
+  .confirm-text strong {
+    color: #ff8a8a;
+    font-weight: 600;
+    display: block;
+    margin: 0.5rem 0;
+  }
+
+  /* TEXTO DE AVISO - ESTILO EXATO DO SEGUNDO MODAL */
+  .warning-text {
+    color: #ffacac;
+    font-size: 0.9rem;
+    font-style: italic;
+    line-height: 1.4;
+    margin: 0;
+  }
+
+  /* LINHA SEPARADORA - ADICIONAR ESTA CLASSE */
+  .modal-separator {
+    width: 100%;
+    height: 1px;
+    background: #a855f7;
+    margin: 1.5rem 0 1rem 0;
+    opacity: 0.3;
+  }
+
+  /* BOTÕES - ESTILO EXATO DO SEGUNDO MODAL */
+  .modal-buttons-horizontal {
+    display: flex;
+    justify-content: center;
+    gap: 1rem;
+    margin-top: 1rem;
+    width: 100%;
+  }
+
+  .btn-confirm-danger {
+    background-color: #8300E1;
+    color: white;
+    padding: 10px 24px;
+    border: none;
+    border-radius: 8px;
+    font-weight: bold;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color 0.2s;
+    flex: 1;
+  }
+
+  .btn-confirm-danger:hover {
+    background-color: #9933FF;
+  }
+
+  .btn-cancel-danger {
+    background-color: #6c757d;
+    color: white;
+    padding: 10px 24px;
+    border: none;
+    border-radius: 8px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: background-color 0.2s;
+    flex: 1;
+  }
+
+  .btn-cancel-danger:hover {
+    background-color: #8a939b;
+  }
+
+  /* ================================ */
+  /* === BOTÕES DE LISTAGEM === */
+  /* ================================ */
+  .action-buttons a,
+  .action-buttons button {
+    text-decoration: none;
+    color: #fff;
+    padding: 5px 10px;
+    border-radius: 4px;
+    margin-left: 8px;
+    font-size: 0.9rem;
+  }
+
+  .btn-editar {
+    background-color: #585858;
+    border: none;
+    color: white;
+    cursor: pointer;
+    font-family: inherit;
+    padding: 5px 10px;
+    border-radius: 4px;
+    font-size: 0.9rem;
+  }
+
+  .btn-excluir {
+    background-color: #b91c1c;
+    border: none;
+    font-family: inherit;
+    cursor: pointer;
+    color: white;
+    padding: 5px 10px;
+    border-radius: 4px;
+    font-size: 0.9rem;
+    vertical-align: middle;
+    margin-left: 8px;
+  }
+
+  .btn-excluir:hover {
+    background-color: #d82929;
+    text-decoration: none;
+  }
+
+  /* ESTILOS ESPECÍFICOS PARA O MODAL FINANCEIRO DE EXCLUSÃO */
+  .modal-financeiro-content.modal-box-danger {
+    background: #252538;
+    border-left: 4px solid #a855f7;
+    padding: 2.5rem;
+    border-radius: 20px;
+  }
+
+  /* BOTÕES DO MODAL FINANCEIRO */
+  .modal-botoes {
+    display: flex;
+    justify-content: center;
+    gap: 0.5rem;
+    margin-top: 1rem;
+    width: 100%;
+  }
+
+  .btn-cancelar {
+    background-color: #3F3F5A;
+    color: white;
+    padding: 10px 24px;
+    border: none;
+    border-radius: 8px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: background-color 0.2s;
+    flex: 1;
+    margin-left: -0.5vw;
+  }
+
+  .btn-cancelar:hover {
+    background-color: #222231;
+  }
+
+  .btn-vermelho {
+    background-color: #a855f7;
+    color: white;
+    padding: 10px 24px;
+    border: none;
+    border-radius: 8px;
+    font-weight: bold;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color 0.2s;
+    flex: 1;
+  }
+
+  .btn-vermelho:hover {
+    background-color: #9933FF;
+  }
+
+  .modal-roxo {
+    border: none;
+    border-radius: 20px;
+    background: #1a0028;
+    color: #fff;
+    width: 480px;
+    max-width: 90%;
+    padding: 0;
+    box-shadow: 0 0 25px rgba(168, 85, 247, 0.4);
+  }
+
+  .modal-content {
+    padding: 40px 30px;
+    position: relative;
+    text-align: center;
+  }
+
+  .close-modal {
+    position: absolute;
+    top: 15px;
+    right: 15px;
+    background: transparent;
+    color: #fff;
+    border: none;
+    font-size: 26px;
+    cursor: pointer;
+    transition: 0.2s;
+  }
+
+  .close-modal:hover {
+    color: #a855f7;
+  }
+
+  .modal-titulo {
+    font-size: 1.6rem;
+    font-weight: 700;
+    margin-bottom: 25px;
+  }
+
+  .modal-titulo.roxo {
+    color: #c084fc;
+  }
+
+  .modal-titulo.vermelho {
+    color: #ff4d4d;
+  }
+
+  .form-field input {
+    width: 100%;
+    background: transparent;
+    border: 2px solid #a855f7;
+    border-radius: 30px;
+    padding: 12px 16px;
+    color: #fff;
+    font-size: 1rem;
+    text-align: center;
+    outline: none;
+    margin-bottom: 30px;
+  }
+
+  .form-field input:focus {
+    border-color: #c084fc;
+  }
+
+  .modal-texto {
+    font-size: 1rem;
+    margin-bottom: 10px;
+    line-height: 1.5;
+  }
+
+  .modal-texto .destaque {
+    color: #ff9ff3;
+    font-weight: bold;
+  }
+
+  .modal-aviso {
+    font-size: 0.9rem;
+    color: #f8a5c2;
+    margin-bottom: 30px;
+    line-height: 1.4;
+  }
+
+  /* Fundo escuro e centralização */
+  .modal {
+    display: flex;
+    position: fixed;
+    z-index: 999;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.7);
+    justify-content: center;
+    align-items: center;
+  }
+
+  /* Caixa principal */
+  .modal-content {
+    background: #0e001a;
+    color: #fff;
+    padding: 40px 50px;
+    border-radius: 20px;
+    width: 90%;
+    max-width: 420px;
+    text-align: center;
+    position: relative;
+    box-shadow: 0 0 25px rgba(255, 255, 255, 0.05);
+    animation: fadeIn 0.3s ease;
+  }
+
+  /* Fechar */
+  .close {
+    position: absolute;
+    top: 20px;
+    right: 25px;
+    font-size: 25px;
+    color: #fff;
+    cursor: pointer;
+    transition: 0.2s;
+  }
+
+  .close:hover {
+    color: #b968ff;
+  }
+
+  /* Título */
+  .modal-content h2 {
+    font-size: 26px;
+    color: #fff;
+    font-weight: 700;
+    margin-bottom: 25px;
+  }
+
+  /* Label */
+  .modal-content label {
+    display: block;
+    text-align: left;
+    margin-bottom: 8px;
+    font-weight: 500;
+    color: #d7bfff;
+  }
+
+  /* Input */
+  .modal-content input {
+    width: 100%;
+    padding: 12px 15px;
+    border-radius: 30px;
+    border: none;
+    background: #2b0042;
+    color: #fff;
+    font-size: 16px;
+    text-align: center;
+    outline: none;
+    margin-bottom: 25px;
+    transition: 0.2s;
+  }
+
+  .modal-content input:focus {
+    box-shadow: 0 0 5px #b46fff;
+  }
+
+  /* Botão salvar */
+  .btn-salvar {
+    display: block;
+    width: 100%;
+    background: #a855f7;
+    color: white;
+    padding: 14px 0;
+    border: none;
+    border-radius: 10px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    letter-spacing: 0.5px;
+  }
+
+  .btn-salvar:hover {
+    background: #b86bff;
+    transform: scale(1.02);
+  }
+
+  /* Link voltar */
+  .voltar {
+    display: inline-block;
+    margin-top: 20px;
+    color: #d0a2ff;
+    font-weight: 500;
+    text-decoration: none;
+    transition: 0.2s;
+  }
+
+  .voltar:hover {
+    text-decoration: underline;
+  }
+
+  /* Animação */
+  @keyframes fadeIn {
+    from {
+      opacity: 0;
+      transform: translateY(-15px);
+    }
+
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  /* ===== MODAL FINANCEIRO (controlado por [open]) ===== */
+  .modal-financeiro {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 999;
+    padding: 0 1rem;
+  }
+
+  /* ===== MODAL FINANCEIRO (fix com fundo translúcido) ===== */
+  .modal-financeiro::backdrop {
+    background: rgba(0, 0, 0, 0.55);
+    backdrop-filter: blur(6px);
+  }
+
+  /* quando não tiver atributo open, fica invisível */
+  .modal-financeiro:not([open]) {
+    display: none;
+  }
+
+  .modal-financeiro:not([open]) {
+    display: none;
+  }
+
+  /* Caixa central */
+  .modal-financeiro-content {
+    background: #252538;
+    color: #fff;
+    border-radius: 18px;
+    padding: 40px;
+    width: 100%;
+    max-width: 450px;
+    text-align: center;
+    box-shadow: 0 0 20px rgba(255, 255, 255, 0.08);
+    position: relative;
+    animation: fadeIn 0.3s ease;
+    border-left: 4px solid #8300E1;
+  }
+
+  /* Fechar X, título, input, botões */
+  .modal-close {
+    position: absolute;
+    top: 18px;
+    right: 22px;
+    background: none;
+    border: none;
+    font-size: 26px;
+    color: white;
+    cursor: pointer;
+  }
+
+  .modal-close:hover {
+    color: #d29cff;
+  }
+
+  .modal-titulo {
+    font-size: 24px;
+    font-weight: 700;
+    margin-bottom: 20px;
+  }
+
+  .modal-financeiro-content input {
+    width: 100%;
+    padding: 12px;
+    border: none;
+    border-radius: 30px;
+    background: #fff;
+    color: #000;
+    margin-top: 10px;
+    margin-bottom: 25px;
+    font-size: 15px;
+    text-align: center;
+  }
+
+  .btn-salvar {
+    background: #8300E1;
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    padding: 12px 30px;
+    font-weight: 700;
+    cursor: pointer;
+    margin-left: -0.5vw;
+    width: 120%;
+  }
+
+  .btn-salvar:hover {
+    background: #9d14ff;
+    transform: scale(1.03);
+  }
+
+  .link-voltar {
+    background: none;
+    border: none;
+    color: #c29aff;
+    margin-top: 20px;
+    cursor: pointer;
+  }
+
+  @keyframes fadeIn {
+    from {
+      opacity: 0;
+      transform: translateY(-15px);
+    }
+
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+</style>
+
+<div class="financeiro-container">
+  <div class="arquivos-topo">
+    <h1 class="arquivos-titulo">
+      <img src="{% static 'images/financeiro.png' %}" alt="Ícone Financeiro" class="arquivos-icone-titulo">
+      Financeiro
+    </h1>
+
+    <button id="abrirModalBtn" class="arquivos-botao-criar">
+      + Criar Categoria
+    </button>
+  </div>
+
+  <section class="arquivos-secao">
+    <ul class="arquivos-lista">
+      {% for categoria in categorias %}
+      <li class="arquivos-item">
+        <div class="arquivos-item-info">
+          <img src="{% static 'images/pasta.png' %}" alt="Categoria" class="arquivos-icone-pasta">
+          <a href="{% url 'arquivos:ver_categoria' categoria.id %}" class="arquivos-link-nome">{{ categoria.nome }}</a>
+        </div>
+        <div class="arquivos-acoes">
+          <button class="btn-editar" data-id-categoria="{{ categoria.id }}" data-nome-categoria="{{ categoria.nome }}">
+            Editar
+          </button>
+          <button type="button" class="btn-excluir" onclick="abrirDeleteCategoriaModal(
+                                    '{% url 'arquivos:excluir_categoria' categoria.id %}',
+                                    '{{ categoria.nome|escapejs }}'
+                                )">
+            Excluir
+          </button>
+        </div>
+      </li>
+      {% empty %}
+      <li class="arquivos-item">Nenhuma categoria criada ainda.</li>
+      {% endfor %}
+    </ul>
+  </section>
+</div>
+
+<!-- Modal Criar Categoria -->
+<dialog id="modalCriarCategoria" class="modal-base">
+  <div class="modal-base-content">
+    <button class="modal-base-close" id="fecharModalX">&times;</button>
+
+    <h2 class="novo-titulo">Criar Nova Categoria</h2>
+    <form action="{% url 'arquivos:criar_categoria_financeiro' %}" method="POST" id="categoria-form">
+      {% csrf_token %}
+      <div class="form-field">
+        <label for="nomeCategoria">Nome da Categoria:</label>
+        <input type="text" name="nome" id="nomeCategoria" required style="width: 20vw;">
+      </div>
+      <button type="submit" id="confirm-button-pasta">Criar Categoria</button>
+    </form>
+    <button id="fecharModalVoltar" class="link-fechar">
+    </button>
+  </div>
+</dialog>
+
+<!-- MODAL EDITAR CATEGORIA (fix: não aparece por padrão) -->
+<dialog id="modalEditarCategoria" class="modal-financeiro">
+  <div class="modal-financeiro-content">
+    <button class="modal-close" id="fecharModalEditarBtn">&times;</button>
+
+    <h2 class="modal-titulo">Editar Categoria</h2>
+
+    <form method="POST" id="formEditarCategoria">
+      {% csrf_token %}
+      <div class="form-field">
+        <label for="nomeCategoriaEditar">Nome da Categoria:</label>
+        <input type="text" id="nomeCategoriaEditar" name="nome" required>
+      </div>
+
+      <button type="submit" class="btn-salvar">SALVAR ALTERAÇÕES</button>
+    </form>
+
+    <button id="voltarFinanceiro" class="link-voltar"></button>
+  </div>
+</dialog>
+
+
+<!-- MODAL EXCLUIR CATEGORIA (substituir o bloco antigo) -->
+<dialog id="modalExcluirCategoria" class="modal-financeiro">
+  <div class="modal-financeiro-content modal-box-danger">
+    <button class="modal-close" id="fecharModalExcluirBtn">&times;</button>
+
+    <h2 class="modal-titulo vermelho">Confirmar Exclusão</h2>
+
+    <p class="confirm-text">
+      Você tem certeza que deseja excluir permanentemente a categoria:
+      <strong id="categoriaExcluirNome">"NOME"</strong>?
+    </p>
+
+    <p class="warning-text">
+      Atenção: todos os arquivos dentro desta categoria também serão excluídos. Esta ação não pode ser desfeita.
+    </p>
+
+    <form method="POST" id="formExcluirCategoria">
+      {% csrf_token %}
+      <div class="modal-botoes">
+        <button type="button" class="btn-cancelar" id="cancelarExcluir">CANCELAR</button>
+        <button type="submit" class="btn-vermelho" id="confirmarExcluir">SIM, EXCLUIR</button>
+      </div>
+    </form>
+  </div>
+</dialog>
+
+
+
+
+<script>
+  document.addEventListener('DOMContentLoaded', (event) => {
+    // Modal Criar Categoria
+    const modalCriar = document.getElementById('modalCriarCategoria');
+    const abrirModalBtn = document.getElementById('abrirModalBtn');
+    const fecharModalVoltarBtn = document.getElementById('fecharModalVoltar');
+    const fecharModalXBtn = document.getElementById('fecharModalX');
+
+    abrirModalBtn.addEventListener('click', () => {
+      modalCriar.showModal();
+    });
+
+    fecharModalVoltarBtn.addEventListener('click', () => {
+      modalCriar.close();
+    });
+
+    fecharModalXBtn.addEventListener('click', () => {
+      modalCriar.close();
+    });
+
+    // Modal Editar Categoria
+    const modalEditar = document.getElementById('modalEditarCategoria');
+    const formEditar = document.getElementById('formEditarCategoria');
+    const inputNomeEditar = document.getElementById('nomeCategoriaEditar');
+    const btnFecharEditar = document.getElementById('fecharModalEditarBtn');
+    const btnVoltar = document.getElementById('voltarFinanceiro');
+
+    // função para abrir — chamada quando clicar em um botão Editar
+    window.abrirEditarCategoria = function (categoriaId, categoriaNome) {
+      // preenche o input e atualiza action do form
+      inputNomeEditar.value = categoriaNome;
+      formEditar.action = "{% url 'arquivos:editar_categoria' 99999 %}".replace('99999', categoriaId);
+
+      // abre o dialog (adiciona atributo open). Dialog será exibido por CSS só quando tiver [open]
+      if (typeof modalEditar.showModal === 'function') {
+        modalEditar.showModal();
+      } else {
+        modalEditar.setAttribute('open', '');
+      }
+    };
+
+    // fechar via X
+    btnFecharEditar.addEventListener('click', () => {
+      if (typeof modalEditar.close === 'function') modalEditar.close();
+      else modalEditar.removeAttribute('open');
+    });
+
+    // fechar via voltar
+    btnVoltar.addEventListener('click', () => {
+      if (typeof modalEditar.close === 'function') modalEditar.close();
+      else modalEditar.removeAttribute('open');
+    });
+
+    // conectar todos os botões Editar já existentes na lista
+    document.querySelectorAll('.btn-editar').forEach(button => {
+      button.addEventListener('click', () => {
+        const id = button.getAttribute('data-id-categoria');
+        const nome = button.getAttribute('data-nome-categoria');
+        abrirEditarCategoria(id, nome);
+      });
+    });
+
+    // fechar se usuário clicar fora do conteúdo do dialog (opcional/usuário-friendly)
+    modalEditar.addEventListener('click', (e) => {
+      // se clicou no próprio backdrop (fora do conteúdo), fecha
+      if (e.target === modalEditar) {
+        if (typeof modalEditar.close === 'function') modalEditar.close();
+        else modalEditar.removeAttribute('open');
+      }
+    });
+  });
+  // Modal Excluir Categoria
+  document.addEventListener('DOMContentLoaded', () => {
+    const modalExcluir = document.getElementById('modalExcluirCategoria');
+    const formExcluir = document.getElementById('formExcluirCategoria');
+    const nomeExcluirEl = document.getElementById('categoriaExcluirNome');
+    const btnCancelarExcluir = document.getElementById('cancelarExcluir');
+    const btnConfirmarExcluir = document.getElementById('confirmarExcluir');
+    const btnFecharExcluir = document.getElementById('fecharModalExcluirBtn');
+
+    // função global usada nos botões "Excluir" da lista
+    window.abrirDeleteCategoriaModal = function (deleteUrl, categoriaNome) {
+      // atualiza texto e action do form
+      nomeExcluirEl.textContent = `"${categoriaNome}"`;
+      formExcluir.action = deleteUrl;
+
+      // abre o dialog
+      if (typeof modalExcluir.showModal === 'function') modalExcluir.showModal();
+      else modalExcluir.setAttribute('open', '');
+    };
+
+    // fechar via cancelar
+    btnCancelarExcluir.addEventListener('click', () => {
+      if (typeof modalExcluir.close === 'function') modalExcluir.close();
+      else modalExcluir.removeAttribute('open');
+    });
+
+    // fechar via X
+    btnFecharExcluir.addEventListener('click', () => {
+      if (typeof modalExcluir.close === 'function') modalExcluir.close();
+      else modalExcluir.removeAttribute('open');
+    });
+
+    // clicar em confirmar -> submete o form
+    btnConfirmarExcluir.addEventListener('click', () => {
+      // opcional: desabilitar botão para prevenir múltiplos cliques
+      btnConfirmarExcluir.disabled = true;
+      formExcluir.submit();
+    });
+
+    // fechar se clicar fora do conteúdo
+    modalExcluir.addEventListener('click', (e) => {
+      if (e.target === modalExcluir) {
+        if (typeof modalExcluir.close === 'function') modalExcluir.close();
+        else modalExcluir.removeAttribute('open');
+      }
+    });
+  });
+</script>
+
+{% endblock %}

@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block content %}
+
+<style>
+    form{
+        background-color: transparent;
+    }
+    
+</style>
+<div class="container-galeria">
+    <header class="header-galeria">
+        <h1 class="galeria-title">Galeria</h1>
+        <button type="button" class="btn-nova-pasta" id="btnAbrirModalGaleria">+ Criar Nova Pasta</button>
+    </header>
+
+    <main class="categorias">
+        {% for cat in categorias %}
+        <div class="categoria-item" data-cat-id="{{ cat.id }}" data-cat-nome="{{ cat.nome }}" data-cat-capa="{% if cat.capa %}{{ cat.capa.url }}{% else %}{% static 'img/placeholder.png' %}{% endif %}">
+            <a href="{% url 'arquivos:galeria_fotos' cat.id %}" class="categoria-link">
+                <div class="categoria">
+                    {% if cat.capa %}
+                    <img src="{{ cat.capa.url }}" alt="{{ cat.nome }}">
+                    {% else %}
+                    <img src="{% static 'img/placeholder.png' %}" alt="Sem capa">
+                    {% endif %}
+                    <p>{{ cat.nome }}</p>
+                </div>
+            </a>
+
+            <button type="button" class="btn-delete btn-open-delete" data-delete-url="{% url 'arquivos:deletar_categoria' cat.id %}">EXCLUIR</button>
+        </div>
+        {% empty %}
+        <p>Nenhuma categoria criada ainda.</p>
+        {% endfor %}
+    </main>
+</div>
+
+<div id="modal-criar-pasta" class="modal-galeria" aria-hidden="true">
+    <div class="modal-galeria-content" role="dialog" aria-modal="true">
+        <span class="modal-galeria-close-btn" id="closeCriar">&times;</span>
+        <h1>Criar Nova Pasta</h1>
+
+        <br><br>
+
+        <form action="{% url 'arquivos:criar_categoria_galeria' %}" method="post" enctype="multipart/form-data">
+            {% csrf_token %}
+            {{ form.non_field_errors }}
+
+            <div class="form-field">
+                <label for="{{ form.nome.id_for_label }}">Nome da Pasta:</label>
+                {{ form.nome }}
+                {{ form.nome.errors }}
+            </div>
+
+            <div class="form-field">
+                <label for="{{ form.capa.id_for_label }}" class="file-label">Imagem de Capa:</label>
+                {{ form.capa }} <div class="file-name">Nenhum arquivo escolhido</div>
+                {{ form.capa.errors }}
+            </div>
+
+            <div class="modal-actions">
+                <button type="submit" class="btn-confirm-pasta" id="confirm-button-feedbacks">CRIAR PASTA</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div id="modalConfirmDelete" class="modal-galeria" aria-hidden="true">
+    <div class="modal-galeria-content" role="dialog" aria-modal="true">
+        <span class="modal-galeria-close-btn" id="closeDelete">&times;</span>
+        <h1>CONFIRMAR EXCLUSÃO</h1>
+        <p id="deleteMsg" style="text-align:center; color:#ddd; margin-top:4px;"></p>
+
+        <img id="deletePreview" class="modal-img-preview" src="{% static 'img/placeholder.png' %}" alt="Preview">
+
+        <div class="modal-actions">
+            <button type="button" class="btn cancel" id="cancelDelete">CANCELAR</button>
+            <form id="confirmDeleteForm" action="#" method="post" style="margin:0; display:inline;">
+                {% csrf_token %}
+                <button type="submit" class="btn confirm">EXCLUIR</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+
+    /* ---------- CRIAR PASTA (abrir/fechar modal) ---------- */
+    // 3. VARIÁVEL CORRIGIDA (com hífen)
+    const modalCriar = document.getElementById('modal-criar-pasta');
+    const btnAbrir = document.getElementById('btnAbrirModalGaleria');
+    const closeCriar = document.getElementById('closeCriar');
+    const cancelCriar = document.getElementById('cancelCriar');
+
+    function openModal(el){ el.style.display = 'flex'; el.setAttribute('aria-hidden','false'); }
+    function closeModal(el){ el.style.display = 'none'; el.setAttribute('aria-hidden','true'); }
+
+    if (btnAbrir) btnAbrir.addEventListener('click', () => openModal(modalCriar));
+    if (closeCriar) closeCriar.addEventListener('click', () => closeModal(modalCriar));
+    if (cancelCriar) cancelCriar.addEventListener('click', () => closeModal(modalCriar));
+    window.addEventListener('click', (e) => {
+        if (e.target === modalCriar) closeModal(modalCriar);
+    });
+
+    /* --- (NOVO) SCRIPT PARA MOSTRAR NOME DO ARQUIVO --- */
+    if (modalCriar) {
+        const fileInput = modalCriar.querySelector('input[type="file"]');
+        const fileNameDiv = modalCriar.querySelector('.file-name');
+
+        if (fileInput && fileNameDiv) {
+            fileInput.addEventListener('change', function() {
+                if (this.files && this.files.length > 0) {
+                    fileNameDiv.textContent = this.files[0].name;
+                } else {
+                    fileNameDiv.textContent = 'Nenhum arquivo escolhido';
+                }
+            });
+        }
+    }
+
+    /* ---------- CONFIRMAR EXCLUSÃO (preencher e abrir modal) ---------- */
+    const deleteModal = document.getElementById('modalConfirmDelete');
+    const closeDelete = document.getElementById('closeDelete');
+    const cancelDelete = document.getElementById('cancelDelete');
+    const deletePreview = document.getElementById('deletePreview');
+    const deleteMsg = document.getElementById('deleteMsg');
+    const confirmDeleteForm = document.getElementById('confirmDeleteForm');
+
+    // pega todos os botões EXCLUIR
+    document.querySelectorAll('.btn-open-delete').forEach(btn => {
+        btn.addEventListener('click', (ev) => {
+            const item = ev.currentTarget.closest('.categoria-item');
+            const nome = item.dataset.catNome || 'esta pasta';
+            const capa = item.dataset.catCapa || '';
+            const deleteUrl = btn.dataset.deleteUrl;
+
+            // preenche modal
+            deletePreview.src = capa;
+            deleteMsg.textContent = `Tem certeza que deseja excluir: ${nome.toUpperCase()}?`;
+            confirmDeleteForm.action = deleteUrl;
+
+            // abrir
+            openModal(deleteModal);
+        });
+    });
+
+    if (closeDelete) closeDelete.addEventListener('click', () => closeModal(deleteModal));
+    if (cancelDelete) cancelDelete.addEventListener('click', () => closeModal(deleteModal));
+    window.addEventListener('click', (e) => {
+        if (e.target === deleteModal) closeModal(deleteModal);
+    });
+
+});
+</script>
+{% endblock %}

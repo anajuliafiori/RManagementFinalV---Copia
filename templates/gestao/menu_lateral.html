@@ -1,0 +1,35 @@
+{% load static %}
+<div class="menu-lateral">
+    <ul>
+        <li>
+            <a class="lapis" href="{% url 'gestao:kanban_view' %}">
+                <img src="{% static 'images/tarefas.png' %}" alt="Tarefas" class="icone-menu">
+                <span>Tarefas</span>
+            </a>
+        </li>
+        <li>
+            <a href="{% url 'arquivos:arquivos' %}">
+                <img src="{% static 'images/arquivos.png' %}" alt="Arquivos" class="icone-menu">
+                <span>Arquivos</span>
+            </a>
+        </li>
+        <li>
+            <a href="{% url 'arquivos:financeiro' %}">
+                <img src="{% static 'images/financeiro.png' %}" alt="Financeiro" class="icone-menu">
+                <span>Financeiro</span>
+            </a>
+        </li>
+        <li>
+            <a href="{% url 'gestao:lista_feedbacks' %}">
+                <img src="{% static 'images/feedbacks.png' %}" alt="Feedbacks" class="icone-menu">
+                <span>Feedbacks</span>
+            </a>
+        </li>
+        <li>
+            <a href="{% url 'usuario:listar' %}">
+                <img src="{% static 'images/equipe.png' %}" alt="Equipe" class="icone-menu">
+                <span>Equipe</span>
+            </a>
+        </li>
+    </ul>
+</div>

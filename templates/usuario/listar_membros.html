@@ -1,0 +1,73 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block content %}
+{% include "gestao/menu_lateral.html" %}
+
+<div class="container-membros">
+  <h2 class="titulo-principal">
+    <span class="icone-equipe"></span> Membros da Equipe
+  </h2>
+
+  {% if coordenadores %}
+    <section class="secao-membros">
+      <h3 class="subtitulo coordenadores">Coordenadores</h3>
+      <ul class="lista-membros">
+        {% for usuario in coordenadores %}
+          <li class="item-membro">
+            <div class="avatar">
+              <img src="{% static 'images/purple-profile.png' %}" alt="Avatar" class="avatar-imagem">
+            </div>
+            <div class="info-membro">
+              <p class="nome">{{ usuario.nome }}</p>
+              <p class="funcao">{{ usuario.get_funcao_display }}</p>
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+  {% if integrantes %}
+    <section class="secao-membros">
+      <h3 class="subtitulo integrantes">Integrantes</h3>
+      <ul class="lista-membros">
+        {% for usuario in integrantes %}
+          <li class="item-membro">
+            <div class="avatar">
+              <img src="{% static 'images/purple-profile.png' %}" alt="Avatar" class="avatar-imagem">
+            </div>
+            <div class="info-membro">
+              <p class="nome">{{ usuario.nome }}</p>
+              <p class="funcao">{{ usuario.get_funcao_display }}</p>
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+
+  {% if mentores %}
+    <section class="secao-membros">
+      <h3 class="subtitulo mentores">Mentores</h3>
+      <ul class="lista-membros">
+        {% for usuario in mentores %}
+          <li class="item-membro">
+            <div class="avatar">
+              <img src="{% static 'images/purple-profile.png' %}" alt="Avatar" class="avatar-imagem">
+            </div>
+            <div class="info-membro">
+              <p class="nome">{{ usuario.nome }}</p>
+              <p class="funcao">{{ usuario.get_funcao_display }}</p>
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+
+  {# Mensagem caso não exista nenhum membro (coordenador, integrante OU mentor) #}
+  {% if not integrantes and not mentores and not coordenadores %}
+    <p class="sem-membros">Nenhum membro cadastrado ainda.</p>
+  {% endif %}
+
+</div>
+{% endblock %}

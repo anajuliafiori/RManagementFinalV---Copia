@@ -1,0 +1,1032 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block content %}
+<style>
+    #mostrar-todas-pecas {
+        /* Estilos que estavam inline */
+        margin-left: 15px;
+        font-size: 0.9rem;
+        
+        /* Cor padrão (o roxo que você queria) */
+        color: white; 
+        
+        /* Remove o sublinhado padrão */
+        text-decoration: none; 
+        
+        /* Controla a visibilidade (o JS vai sobrescrever isso) */
+        display: none; 
+        
+        /* Adiciona uma transição suave para o efeito */
+        transition: all 0.2s ease-in-out; 
+    }
+
+    /* É AQUI QUE A MÁGICA ACONTECE */
+    #mostrar-todas-pecas:hover {
+        /* Nova cor ao passar o mouse */
+        color: #8300e1; /* Fica branco */
+        
+        /* Adiciona um sublinhado */
+        text-decoration: underline; 
+    }
+
+    .modal-botoes-wrapper{
+        width: 150%;
+    }
+    
+    .modal-content-nova-peca{
+        position: relative;
+        background-color: #252538;
+        padding: 3rem;
+        border-radius: 20px;
+        width: 40.5vw;
+        max-height: 90vh;
+        color: #fff; 
+        border-left: 4px solid #8000ff;
+        box-sizing: border-box;
+    }
+
+    .modal-content-nova-peca h2{
+        text-align: center;
+    }
+
+    .modal-content-nova-peca form{
+        margin-top: 3vh;
+        margin-left: -7vw;
+        background-color: transparent;
+    }
+    
+    /* Estilos para os botões de ação do robô */
+    .acoes-robo {
+        display: flex;
+        gap: 10px;
+        margin-top: -3vh;
+    }
+    
+    .excluir-robo-link {
+        color: #ff6b6b;
+        text-decoration: underline;
+        transition: color 0.2s ease-in-out;
+    }
+    
+    .excluir-robo-link:hover {
+        color: #f22626;
+    }
+    
+    .separador-acoes {
+        color: #666;
+    }
+
+    .modal-imagem-robo{
+      width: 20vh;
+      height: 15vh;
+    }
+
+    .btn-modal-excluir{
+      width: 100%;
+      background-color: #8300E1;
+      border: none;
+      padding: 1.5vh;
+      border-radius: 0.8vh;
+      color: white;
+      font-size: 1rem;
+      cursor: pointer;
+    }
+
+    .btn-modal-excluir:hover{
+      background-color: #a436f3;
+    }
+
+    .btn-modal-cancelar-a{
+      background-color: #3A3A53;
+      border: none;
+      padding: 1.5vh;
+      border-radius: 0.8vh;
+      color: white;
+      font-size: 1rem;
+      cursor: pointer;
+      width: 100%;
+    }
+
+    .btn-modal-cancelar-a:hover{
+      background-color: #50506e;
+    }
+
+    .modal-botoes-confirmacao{
+      margin-top: 2.5vh;
+    }
+
+</style>
+
+<div class="container-robo">
+
+  <header class="page-heading mb-5">
+    <h1>Robôs Cadastrados</h1>
+  </header>
+
+  <div class="page-layout">
+    <div class="main-content">
+
+      <div class="actions-bar mb-5">
+        <a href="{% url 'gestao:robo_form' %}" class="btn btn-primary" id="btnAbrirModalRobo">+ Novo Robô</a>
+      </div>
+
+      <br>
+
+      <div class="robot-list">
+        {% for robo in robos %}
+        <div class="card robot-card mb-4">
+          <div class="row g-0">
+            <div class="col-md-3">
+              {% if robo.imagem %}
+              <img src="{{ robo.imagem.url }}" class="img-fluid rounded-start h-100" alt="{{ robo.nome }}"
+                style="object-fit: cover;">
+              {% else %}
+              <img src="{% static 'images/placeholder.png' %}" class="img-fluid rounded-start h-100" alt="Sem Imagem"
+                style="object-fit: cover;">
+              {% endif %}
+            </div>
+            <div class="col-md-9">
+              <div class="card-body p-4 d-flex flex-column">
+                <h5 class="card-title fw-bold">{{ robo.nome }}</h5>
+                <br>
+                <p class="card-text text-white-50 mb-3">{{ robo.temporada }}</p>
+                <p class="card-desc">{{ robo.descricao|default:"Este robô ainda não possui uma descrição."|truncatechars:200 }}</p>
+                <br>
+                <div class="acoes-robo">
+                  <a href="#" class="view-parts-link"
+                    data-robo-nome="{{ robo.nome }}"
+                    data-pecas-ids="{% for peca in robo.pecas.all %}{{ peca.id }}{% if not forloop.last %},{% endif %}{% endfor %}">
+                    Ver peças
+                  </a>
+                  <span class="separador-acoes">|</span>
+                  <a href="#" class="excluir-robo-link"
+                    data-robo-id="{{ robo.id }}"
+                    data-robo-nome="{{ robo.nome }}"
+                    data-robo-imagem="{% if robo.imagem %}{{ robo.imagem.url }}{% else %}{% static 'images/placeholder.png' %}{% endif %}">
+                    Excluir
+                  </a>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        {% empty %}
+        <div class="mensagem">
+          <p>Nenhum robô cadastrado ainda. Clique em "+ Novo Robô" para começar.</p>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="modal-overlay" id="modalCadastroRobo">
+      <div class="modal-content robo-modal-content" style="background-color: #252538; width: 40vw; height: 90vh; margin-top: 10vh;">
+        <span class="close-modal">&times;</span>
+        <h2 class="modal-titulo">CADASTRAR NOVO ROBÔ</h2>
+
+        <form id="formCadastroRobo" class="modal-form" method="POST" enctype="multipart/form-data" action="{% url 'gestao:robo_form' %}">
+          {% csrf_token %}
+          <div class="form-section">
+            <label for="nome-robo" class="form-label-bold">Nome do Robô</label>
+            <input type="text" id="nome-robo" name="nome" class="form-input" required style="width: 345%;">
+          </div>
+
+          <div class="form-section">
+            <label for="temporada-robo" class="form-label">Temporada</label>
+            <input type="text" id="temporada-robo" name="temporada" class="form-input" style="width: 345%;">
+          </div>
+
+          <div class="form-section">
+            <label for="descricao-robo" class="form-label">Descrição</label>
+            <textarea id="descricao-robo" name="descricao" class="form-textarea" rows="3" style="width: 427%;"></textarea>
+          </div>
+
+          <div class="form-section">
+            <label for="pecas-robo" class="form-label">Peças</label>
+            <select multiple name="pecas" id="pecas-robo" class="form-input" style="width: 175%; height: 200px;">
+
+              {% for peca in pecas %} 
+                <option value="{{ peca.id }}">{{ peca.nome }}</option>
+              {% endfor %}
+
+            </select>
+            <small style="color: #ccc; width: 345%; display: inline-block; margin-top: 5px;">
+              Segure Ctrl (ou Cmd no Mac) para selecionar várias.
+            </small>
+          </div>
+
+          <div class="form-section">
+            <label for="imagem-robo" class="file-upload-label-large" style="background-color: #3A3A53; border: none; text-align: center; 
+                              width: 150%;
+                              display: flex; 
+                              align-items: left; 
+                              justify-content: left; 
+                              gap: 10px;">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" viewBox="0 0 16 16">
+                <path d="M6.002 5.5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0z" />
+                <path
+                  d="M2.002 1a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V3a2 2 0 0 0-2-2h-12zm12 1a1 1 0 0 1 1 1v6.5l-3.777-1.947a.5.5 0 0 0-.577.093l-3.71 3.71-2.66-1.772a.5.5 0 0 0-.63.062L1.002 12V3a1 1 0 0 1 1-1h12z" />
+              </svg>
+            
+              <span>Upload de Foto:</span>
+            
+              <span id="nome-arquivo-robo" style="
+                        flex-grow: 1; 
+                        text-align: left; 
+                        white-space: nowrap; 
+                        overflow: hidden; 
+                        text-overflow: ellipsis;
+                        max-width: 60%; /* Ocupa no máximo 60% do espaço disponível */
+                    ">Nenhum arquivo escolhido</span>
+            </label>
+            <input type="file" id="imagem-robo" name="imagem" accept="image/*">
+          </div>
+
+          <div id="form-robo-errors" style="color: #f44336; margin-bottom: 15px; width: 345%;"></div>
+          <div class="modal-botoes" style="display: flex; justify-content: space-around; margin-left: 4vw; margin-top: -1vh;">
+            <button type="button" class="btn-modal-cancelar" style="color: white; background-color: #3A3A53; border: none; width: 15vw;">CANCELAR</button>
+            <button type="submit" class="btn-modal-salvar" style="width: 100%; margin-top: -0.1vh; width: 60vw;">SALVAR</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Modal de confirmação para exclusão de robô -->
+    <div class="modal-overlay" id="deleteRoboModal">
+      <div class="modal-content delete-modal-content">
+        <span class="close-modal">&times;</span>
+        <h2 class="modal-titulo">Confirmar Exclusão</h2>
+        <p class="modal-texto">Tem certeza que deseja excluir o robô?</p>
+        
+        <img src="" alt="Imagem do robô" class="modal-imagem-robo" id="deleteRoboImagem">
+        <div class="modal-nome-robo" id="deleteRoboNome"></div>
+        
+        <div class="modal-botoes-confirmacao">
+          <button class="btn-modal-cancelar-a">Cancelar</button>
+          <button class="btn-modal-excluir" id="btn-confirmar-exclusao-robo">Sim, Excluir</button>
+        </div>
+      </div>
+    </div>
+
+<div class="page-listar-pecas">
+
+  <div class="pecas-card">
+    
+    <div class="card-header">
+      <svg id="toggle-pecas" xmlns="http://www.w3.org/2000/svg" width="32" height="32" fill="currentColor" viewBox="0 0 16 16" class="toggle-icon">
+        <path fill-rule="evenodd" d="M7.646 4.646a.5.5 0 0 1 .708 0l6 6a.5.5 0 0 1-.708.708L8 5.707l-5.646 5.647a.5.5 0 0 1-.708-.708l6-6z"/>
+      </svg>
+      <h2 id="pecas-titulo">Peças Cadastradas</h2>
+      <a href="#" id="mostrar-todas-pecas">(Mostrar todas)</a>
+      </div>
+
+    <a href="#" class="btn-nova-peca" id="abrirModalNovaPeca">
+      <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" viewBox="0 0 16 16">
+        <path d="M8 4a.5.5 0 0 1 .5.5v3h3a.5.5 0 0 1 0 1h-3v3a.5.5 0 0 1-1 0v-3h-3a.5.5 0 0 1 0-1h3v-3A.5.5 0 0 1 8 4z"/>
+      </svg>
+      Nova peça
+    </a>
+
+    <div class="pecas-tabela-container" id="tabela-pecas">
+      <table class="pecas-tabela">
+        <tbody>
+          {% if pecas %}
+            {% for peca in pecas %}
+              <tr class="peca-linha" id="peca-item-{{ peca.id }}">
+                <td class="peca-info-coluna">
+                  <div class="peca-info">
+                    {% if peca.imagem %}
+                      <img src="{{ peca.imagem.url }}" alt="Imagem da {{ peca.nome }}" class="peca-imagem" id="peca-imagem-{{ peca.id }}">
+                    {% else %}
+                      <img src="https://placehold.co/60x60/40404e/FFFFFF?text=Peça" alt="Imagem Padrão" class="peca-imagem" id="peca-imagem-{{ peca.id }}">
+                    {% endif %}
+                    <span class="peca-nome" id="peca-nome-{{ peca.id }}">{{ peca.nome }}</span>
+                  </div>
+                </td>
+                <td class="peca-acoes-coluna">
+                  <div class="peca-acoes">
+                    <a href="#" class="acao-editar"
+                       data-peca-id="{{ peca.id }}"
+                       data-peca-nome="{{ peca.nome }}"
+                       data-peca-codigo="{{ peca.codigo|default:'' }}"
+                       data-peca-descricao="{{ peca.descricao|default:'' }}"
+                       data-peca-imagem="{% if peca.imagem %}{{ peca.imagem.url }}{% else %}https://placehold.co/60x60/40404e/FFFFFF?text=Peça{% endif %}">
+                        Editar
+                    </a>
+                    <span class="separador">|</span>
+                    <a href="#" class="acao-excluir"
+                       data-peca-id="{{ peca.id }}"
+                       data-peca-nome="{{ peca.nome }}"
+                       data-peca-imagem="{% if peca.imagem %}{{ peca.imagem.url }}{% else %}https://placehold.co/60x60/40404e/FFFFFF?text=Peça{% endif %}">
+                        Excluir
+                    </a>
+                  </div>
+                </td>
+              </tr>
+            {% endfor %}
+          {% else %}
+            <tr class="nenhuma-peca-linha">
+              <td colspan="2" class="nenhuma-peca">Nenhuma peça cadastrada ainda.</td>
+            </tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+<div class="modal-overlay" id="novaPecaModal">
+  <div class="modal-content-nova-peca">
+    <span class="close-modal">&times;</span>
+    <h2 class="modal-titulo">CADASTRO DE PEÇA</h2>
+    <form class="modal-form" id="form-nova-peca" method="POST" enctype="multipart/form-data">
+      {% csrf_token %}
+      <div class="form-section">
+        <label for="nome-peca-nova" class="form-label-bold">Nome da Peça</label>
+        <input type="text" id="nome-peca-nova" name="nome" class="form-input" required style="width: 300%;">
+      </div>
+      <div class="form-section">
+        <label for="codigo-peca-nova" class="form-label">Código</label>
+        <input type="text" id="codigo-peca-nova" name="codigo" class="form-input" style="width: 300%;">
+      </div>
+      <div class="form-section">
+        <label for="descricao-peca-nova" class="form-label" style="margin-left: -0.5vw;">Descrição</label>
+        <textarea id="descricao-peca-nova" name="descricao" class="form-textarea" rows="3"
+          style="width: 315%; margin-top: 1vh;"></textarea>
+        </div>
+<div class="form-section" style="color: white; text-align: center;"> 
+    <label for="imagem-peca-nova" class="file-upload-label-large" 
+           style="
+               /* FIX: Largura do botão */
+               width: 100%; 
+               margin: 10px auto 0; /* Centraliza o botão */
+               max-width: 20vw;
+               margin-left: 0.5vw;
+
+               /* FIX: Altura e Alinhamento Vertical FORÇADOS */
+               height: 40px; 
+               line-height: 40px; /* Faz o texto centralizar verticalmente */
+               padding: 0 15px; /* Padding Horizontal, Vertical é controlado por height */
+               
+               color: white; 
+               border: none;
+               
+               /* Flex para alinhamento horizontal */
+               display: flex; 
+               align-items: left; 
+               justify-content: left; 
+               
+               background-color: #3A3A53;
+               cursor: pointer;
+           ">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" viewBox="0 0 16 16"
+             style="color: white; margin-right: 5px; vertical-align: middle;">
+             <path d="M6.002 5.5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0z" />
+             <path
+               d="M2.002 1a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V3a2 2 0 0 0-2-2h-12zm12 1a1 1 0 0 1 1 1v6.5l-3.777-1.947a.5.5 0 0 0-.577.093l-3.71 3.71-2.66-1.772a.5.5 0 0 0-.63.062L1.002 12V3a1 1 0 0 1 1-1h12z" />
+        </svg>
+        
+        <span>Upload de Foto</span>
+        
+    </label>
+    
+    <span id="nome-arquivo-peca-nova" style="
+        display: block; 
+        margin-top: 10px; /* Aumenta o espaçamento abaixo do botão */
+        color: #ccc; 
+        font-size: 0.9em;
+        white-space: nowrap; 
+        overflow: hidden; 
+        text-overflow: ellipsis;
+        max-width: 100%; 
+        margin-left: 0.5w;
+        /* Alinha o texto do arquivo com o centro do form */
+        text-align: center; 
+    ">Nenhuma foto escolhida</span>
+    
+    <input type="file" id="imagem-peca-nova" name="imagem" accept="image/*" style="display: none;">
+</div>  
+      <div class="modal-botoes" style="display: flex; justify-content: space-between; gap: 1vw; margin-left: 21.5vw;">
+        <button type="button" class="btn-modal-cancelar" style="width: 15vw;">CANCELAR</button>
+        <button type="submit" class="btn-modal-salvar" style="width: 15vw;">SALVAR</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+ <div class="modal-overlay" id="editModal">
+    <div class="modal-content edit-modal-content">
+      <span class="close-modal">&times;</span>
+      <h2 class="modal-titulo">Editar Peça</h2>
+      <p class="modal-texto">Modifique os dados da peça <strong class="modal-nome-peca" id="editPecaNome"></strong>.</p>
+      
+      <form class="modal-form" id="form-editar-peca" enctype="multipart/form-data">
+        {% csrf_token %}
+        <label for="nome-peca-modal">Nome da Peça</label>
+        <input type="text" id="nome-peca-modal" name="nome" placeholder="Nome da Peça" required>
+        
+        <label for="codigo-peca-modal">Código</label>
+        <input type="text" id="codigo-peca-modal" name="codigo" placeholder="Código">
+        
+        <label for="descricao-peca-modal">Descrição</label>
+        <textarea id="descricao-peca-modal" name="descricao" placeholder="Descrição" rows="4"></textarea>
+
+        <label for="imagem-peca-modal" class="file-upload-label">
+          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" viewBox="0 0 16 16">
+            <path d="M6.002 5.5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0z"/>
+            <path d="M2.002 1a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V3a2 2 0 0 0-2-2h-12zm12 1a1 1 0 0 1 1 1v6.5l-3.777-1.947a.5.5 0 0 0-.577.093l-3.71 3.71-2.66-1.772a.5.5 0 0 0-.63.062L1.002 12V3a1 1 0 0 1 1-1h12z"/>
+          </svg>
+          Trocar Imagem (Opcional)
+        </label>
+        <input type="file" id="imagem-peca-modal" name="imagem" accept="image/*">
+        
+        <div class="modal-botoes-wrapper">
+            <button type="button" class="btn-modal-cancelar">Cancelar</button>
+            <button type="submit" class="btn-modal-salvar">Salvar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+ <div class="modal-overlay" id="deleteModal">
+    <div class="modal-content delete-modal-content">
+      <span class="close-modal">&times;</span>
+      <h2 class="modal-titulo">Confirmar Exclusão</h2>
+      <p class="modal-texto">Tem certeza que deseja excluir a peça?</p>
+      
+      <img src="" alt="Imagem da peça" class="modal-imagem-peca" id="deletePecaImagem">
+      <div class="modal-nome-peca" id="deletePecaNome"></div>
+      
+      <div class="modal-botoes-confirmacao">
+        <button class="btn-modal-cancelar">Cancelar</button>
+        <button class="btn-modal-excluir" id="btn-confirmar-exclusao">Sim, Excluir</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+function getCookie(name) {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== '') {
+        const cookies = document.cookie.split(';');
+        for (let i = 0; i < cookies.length; i++) {
+            const cookie = cookies[i].trim();
+            if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                break;
+            }
+        }
+    }
+    return cookieValue;
+}
+const csrftoken = getCookie('csrftoken');
+
+// ==========================================================
+// APENAS UM 'DOMContentLoaded' COMEÇA AQUI
+// ==========================================================
+document.addEventListener('DOMContentLoaded', () => {
+    // --- TOGGLE DA LISTA ---
+    const toggleButton = document.getElementById('toggle-pecas');
+    const tabelaPecas = document.getElementById('tabela-pecas');
+    let listaVisivel = true;
+
+    toggleButton.addEventListener('click', () => {
+        listaVisivel = !listaVisivel;
+        if (listaVisivel) {
+            tabelaPecas.style.display = 'block';
+            toggleButton.style.transform = 'rotate(0deg)';
+        } else {
+            tabelaPecas.style.display = 'none';
+            toggleButton.style.transform = 'rotate(180deg)';
+        }
+    });
+
+    // --- MODAL NOVA PEÇA ---
+    const abrirModalNovaPeca = document.getElementById('abrirModalNovaPeca');
+    const novaPecaModal = document.getElementById('novaPecaModal');
+    const formNovaPeca = document.getElementById('form-nova-peca');
+
+    // Abrir modal nova peça
+    abrirModalNovaPeca.addEventListener('click', (e) => {
+        e.preventDefault();
+        novaPecaModal.style.display = 'flex';
+    });
+
+    // Fechar modal nova peça
+    novaPecaModal.addEventListener('click', (e) => {
+        if (e.target === novaPecaModal) {
+            novaPecaModal.style.display = 'none';
+            formNovaPeca.reset();
+        }
+    });
+
+    // Botão cancelar do modal nova peça
+    novaPecaModal.querySelector('.btn-modal-cancelar').addEventListener('click', () => {
+        novaPecaModal.style.display = 'none';
+        formNovaPeca.reset();
+    });
+
+    // Submeter formulário nova peça
+    formNovaPeca.addEventListener('submit', (e) => {
+        e.preventDefault();
+        
+        const formData = new FormData(formNovaPeca);
+        
+        fetch("{% url 'gestao:cadastrarPecas' %}", {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': csrftoken
+            },
+            body: formData
+        })
+        .then(response => {
+            return response.json().then(data => ({
+                status: response.status,
+                body: data
+            }));
+        })
+        .then(res => {
+            if (res.status === 201 && res.body.status === 'success') {
+                novaPecaModal.style.display = 'none';
+                formNovaPeca.reset();
+                location.reload(); 
+            } else {
+                console.error('Erro ao cadastrar:', res.body.message, res.body.errors);
+            }
+        })
+        .catch(error => {
+            console.error('Erro de conexão ou JSON inválido:', error);
+        });
+    });
+
+    // --- MODAIS EDIÇÃO/EXCLUSÃO ---
+    const editButtons = document.querySelectorAll('.acao-editar');
+    const deleteButtons = document.querySelectorAll('.acao-excluir');
+    const editModal = document.getElementById('editModal');
+    const deleteModal = document.getElementById('deleteModal');
+    const editPecaNomeEl = document.getElementById('editPecaNome');
+    const deletePecaNomeEl = document.getElementById('deletePecaNome');
+    const deletePecaImagemEl = document.getElementById('deletePecaImagem');
+    const editForm = document.getElementById('form-editar-peca');
+    const deleteConfirmButton = document.getElementById('btn-confirmar-exclusao');
+
+    const closeModals = () => {
+        document.querySelectorAll('.modal-overlay').forEach(modal => {
+            modal.style.display = 'none';
+        });
+        const inputFile = document.getElementById('imagem-peca-modal');
+        if (inputFile) {
+            inputFile.value = '';
+        }
+    };
+
+    // --- ABRIR MODAL EDIÇÃO ---
+    editButtons.forEach(button => {
+        button.addEventListener('click', (e) => {
+            e.preventDefault();
+            const pecaId = button.getAttribute('data-peca-id');
+            const pecaNome = button.getAttribute('data-peca-nome');
+            const pecaCodigo = button.getAttribute('data-peca-codigo');
+            const pecaDescricao = button.getAttribute('data-peca-descricao');
+
+            editPecaNomeEl.textContent = `"${pecaNome}"`;
+            document.getElementById('nome-peca-modal').value = pecaNome;
+            document.getElementById('codigo-peca-modal').value = pecaCodigo;
+            document.getElementById('descricao-peca-modal').value = pecaDescricao;
+            
+            editModal.setAttribute('data-peca-id', pecaId);
+            editModal.style.display = 'flex';
+        });
+    });
+
+    // --- ABRIR MODAL EXCLUSÃO ---
+    deleteButtons.forEach(button => {
+        button.addEventListener('click', (e) => {
+            e.preventDefault();
+            const pecaId = button.getAttribute('data-peca-id');
+            const pecaNome = button.getAttribute('data-peca-nome');
+            const pecaImagem = button.getAttribute('data-peca-imagem');
+
+            deletePecaNomeEl.textContent = pecaNome;
+            deletePecaImagemEl.src = pecaImagem;
+            deleteModal.setAttribute('data-peca-id', pecaId);
+            deleteModal.style.display = 'flex';
+        });
+    });
+
+    // --- FECHAR MODAIS ---
+    document.querySelectorAll('.modal-overlay').forEach(modal => {
+        modal.addEventListener('click', (e) => {
+            if (e.target === modal) closeModals();
+        });
+    });
+    document.querySelectorAll('.close-modal, .btn-modal-cancelar').forEach(button => {
+        button.addEventListener('click', () => closeModals());
+    });
+
+    // --- SALVAR EDIÇÃO ---
+    editForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        
+        const pecaId = editModal.getAttribute('data-peca-id');
+        const url = "{% url 'gestao:editar_peca' 0 %}".replace('0', pecaId);
+
+        const formData = new FormData(editForm);
+        
+        fetch(url, {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': csrftoken
+            },
+            body: formData
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.status === 'success') {
+                document.getElementById(`peca-nome-${pecaId}`).textContent = data.peca.nome;
+                if(data.peca.imagem_url) {
+                    document.getElementById(`peca-imagem-${pecaId}`).src = data.peca.imagem_url;
+                }
+                
+                const editButton = document.querySelector(`.acao-editar[data-peca-id="${pecaId}"]`);
+                if (editButton) {
+                    editButton.setAttribute('data-peca-nome', data.peca.nome);
+                    editButton.setAttribute('data-peca-codigo', data.peca.codigo);
+                    editButton.setAttribute('data-peca-descricao', data.peca.descricao);
+                    if(data.peca.imagem_url) {
+                        editButton.setAttribute('data-peca-imagem', data.peca.imagem_url);
+                    }
+                }
+                
+                closeModals();
+            } else {
+                console.error('Erro ao salvar:', data.message, data.errors);
+            }
+        })
+        .catch(error => {
+            console.error('Erro:', error);
+        });
+    });
+
+    // --- CONFIRMAR EXCLUSÃO ---
+    deleteConfirmButton.addEventListener('click', () => {
+        const pecaId = deleteModal.getAttribute('data-peca-id');
+        const url = "{% url 'gestao:excluir_peca' 0 %}".replace('0', pecaId);
+
+        fetch(url, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrftoken
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.status === 'success') {
+                document.getElementById(`peca-item-${pecaId}`).remove();
+                closeModals();
+            } else {
+                console.error('Erro ao excluir:', data.message);
+            }
+        })
+        .catch(error => {
+            console.error('Erro:', error);
+        });
+    });
+
+    // ===================================================================
+    // --- NOVO: LÓGICA PARA EXCLUSÃO DE ROBÔS ---
+    // ===================================================================
+    const excluirRoboLinks = document.querySelectorAll('.excluir-robo-link');
+    const deleteRoboModal = document.getElementById('deleteRoboModal');
+    const deleteRoboNomeEl = document.getElementById('deleteRoboNome');
+    const deleteRoboImagemEl = document.getElementById('deleteRoboImagem');
+    const deleteRoboConfirmButton = document.getElementById('btn-confirmar-exclusao-robo');
+
+    // Abrir modal de exclusão de robô
+    excluirRoboLinks.forEach(link => {
+        link.addEventListener('click', (e) => {
+            e.preventDefault();
+            const roboId = link.getAttribute('data-robo-id');
+            const roboNome = link.getAttribute('data-robo-nome');
+            const roboImagem = link.getAttribute('data-robo-imagem');
+
+            deleteRoboNomeEl.textContent = roboNome;
+            deleteRoboImagemEl.src = roboImagem;
+            deleteRoboModal.setAttribute('data-robo-id', roboId);
+            deleteRoboModal.style.display = 'flex';
+        });
+    });
+
+    // Confirmar exclusão de robô
+    deleteRoboConfirmButton.addEventListener('click', () => {
+        const roboId = deleteRoboModal.getAttribute('data-robo-id');
+        const url = "{% url 'gestao:excluir_robo' 0 %}".replace('0', roboId);
+
+        fetch(url, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrftoken
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.status === 'success') {
+                // Encontrar e remover o card do robô da lista
+                const roboCard = document.querySelector(`.robot-card .excluir-robo-link[data-robo-id="${roboId}"]`).closest('.robot-card');
+                if (roboCard) {
+                    roboCard.remove();
+                }
+                closeModals();
+            } else {
+                console.error('Erro ao excluir robô:', data.message);
+            }
+        })
+        .catch(error => {
+            console.error('Erro:', error);
+        });
+    });
+
+    // ===================================================================
+    // --- LÓGICA PARA FILTRAR PEÇAS ---
+    // ===================================================================
+    const viewPartsLinks = document.querySelectorAll('.view-parts-link');
+    const pecasTitulo = document.getElementById('pecas-titulo');
+    const mostrarTodasBtn = document.getElementById('mostrar-todas-pecas');
+    const todasAsPecasLinhas = document.querySelectorAll('.pecas-tabela tbody tr.peca-linha');
+    const nenhumaPecaLinha = document.querySelector('.pecas-tabela tbody tr.nenhuma-peca-linha');
+
+    // Função para mostrar todas as peças
+    function mostrarTodasAsPecas() {
+        pecasTitulo.textContent = 'Peças Cadastradas';
+        mostrarTodasBtn.style.display = 'none';
+        
+        let temPecas = false;
+        todasAsPecasLinhas.forEach(linha => {
+            linha.style.display = 'table-row'; // 'table-row' é o display padrão para linhas de tabela
+            temPecas = true;
+        });
+
+        // Se houver a linha "nenhuma peça", esconda-a (pois estamos mostrando todas)
+        if (nenhumaPecaLinha) {
+            nenhumaPecaLinha.style.display = temPecas ? 'none' : 'table-row';
+        }
+    }
+
+    // Adiciona o evento de clique no botão "Mostrar todas"
+    mostrarTodasBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        mostrarTodasAsPecas();
+    });
+
+    // Adiciona o evento de clique em cada link "Ver peças"
+    viewPartsLinks.forEach(link => {
+        link.addEventListener('click', (e) => {
+            e.preventDefault();
+
+            // Pega os dados que colocamos no HTML
+            const roboNome = link.getAttribute('data-robo-nome');
+            const pecaIdsString = link.getAttribute('data-pecas-ids');
+
+            // Atualiza o título e mostra o botão "Mostrar todas"
+            pecasTitulo.textContent = `Peças de "${roboNome}"`;
+            mostrarTodasBtn.style.display = 'inline';
+
+            // Se o robô não tiver peças (string vazia)
+            if (pecaIdsString === '') {
+                // Esconde todas as linhas de peças
+                todasAsPecasLinhas.forEach(linha => {
+                    linha.style.display = 'none';
+                });
+                // Mostra a linha "Nenhuma peça"
+                if (nenhumaPecaLinha) {
+                    nenhumaPecaLinha.style.display = 'table-row';
+                }
+                return; // Para a execução
+            }
+
+            // Transforma a string "1,2,3" em um array de strings ["1", "2", "3"]
+            const pecasIdsToShow = pecaIdsString.split(',');
+            let pecasEncontradas = false;
+
+            // Esconde a linha "Nenhuma peça" por padrão
+            if (nenhumaPecaLinha) {
+                nenhumaPecaLinha.style.display = 'none';
+            }
+
+            // Itera por TODAS as linhas de peças na tabela
+            todasAsPecasLinhas.forEach(linha => {
+                // Pega o ID da linha (de "peca-item-5", pega "5")
+                const pecaId = linha.id.split('-')[2];
+
+                // Se o ID desta linha ESTIVER na lista de peças do robô...
+                if (pecasIdsToShow.includes(pecaId)) {
+                    linha.style.display = 'table-row'; // Mostra
+                    pecasEncontradas = true;
+                } else {
+                    linha.style.display = 'none'; // Esconde
+                }
+            });
+
+            // Se, após o filtro, nenhuma peça for mostrada, exibe a mensagem
+            if (!pecasEncontradas && nenhumaPecaLinha) {
+                nenhumaPecaLinha.style.display = 'table-row';
+            }
+        });
+    });
+
+
+    // ==========================================================
+    // CÓDIGO DO MODAL DO ROBÔ MOVIDO PARA DENTRO
+    // ==========================================================
+    const modalRobo = document.getElementById('modalCadastroRobo');
+    const btnAbrir = document.getElementById('btnAbrirModalRobo');
+    const btnFechar = modalRobo.querySelector('.btn-modal-cancelar');
+    const closeIcon = modalRobo.querySelector('.close-modal');
+    const formRobo = document.getElementById('formCadastroRobo');
+    
+    // Tente buscar o div de erros (se você o adicionou)
+    const errorDiv = document.getElementById('form-robo-errors'); 
+
+    // --- Funções de Abrir e Fechar ---
+    btnAbrir.addEventListener('click', e => {
+        e.preventDefault();
+        modalRobo.style.display = 'flex';
+    });
+
+    const fechar = () => { 
+        modalRobo.style.display = 'none'; 
+        formRobo.reset(); 
+        if (errorDiv) errorDiv.innerHTML = ''; // Limpa os erros ao fechar
+    };
+    
+    // Os botões de fechar do modal do robô já estavam sendo
+    // pegos pelo seletor '.btn-modal-cancelar' e '.close-modal' acima,
+    // mas não faz mal ter listeners específicos também.
+    btnFechar.addEventListener('click', fechar);
+    closeIcon.addEventListener('click', fechar);
+    modalRobo.addEventListener('click', e => { if (e.target === modalRobo) fechar(); });
+
+
+    // --- LÓGICA DE SUBMIT DO FORM DO ROBÔ ---
+    formRobo.addEventListener('submit', function(e) {
+        // 1. Prevenir o envio tradicional que recarrega a página
+        e.preventDefault();
+
+        if (errorDiv) errorDiv.innerHTML = ''; // Limpa erros antigos
+
+        // 2. Criar o FormData (necessário para upload de imagem)
+        const formData = new FormData(formRobo);
+        const url = formRobo.getAttribute('action'); 
+
+        // 3. Enviar via Fetch (AJAX)
+        fetch(url, {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': csrftoken, // Token pego no topo do script
+                'X-Requested-With': 'XMLHttpRequest' // ESSENCIAL para a view saber que é AJAX
+            },
+            body: formData // Envia os dados (incluindo o arquivo de imagem)
+        })
+        .then(response => {
+            // Checa se a resposta é OK (200) ou Erro (400)
+            if (response.ok) {
+                return response.json(); // Sucesso
+            } else {
+                // Erro de validação (400)
+                return response.json().then(errData => {
+                    throw errData; // Joga para o .catch()
+                });
+            }
+        })
+        .then(data => {
+            // 4. SUCESSO (veio do form_valid da view)
+            if (data.success) {
+                fechar(); // Reutiliza sua função de fechar
+                location.reload(); // Recarrega a página
+            }
+        })
+        .catch(errorData => {
+            // 5. ERRO (veio do form_invalid da view)
+            if (errorData.errors) {
+                console.error('Erros de validação:', errorData.errors);
+                
+                // Monta a lista de erros
+                let errorHtml = '<strong style="color: #ffcdd2;">Ocorreram erros:</strong><ul style="margin-top: 10px; padding-left: 20px;">';
+                for (const field in errorData.errors) {
+                    errorData.errors[field].forEach(error => {
+                        errorHtml += `<li>${error.message}</li>`;
+                    });
+                }
+                errorHtml += '</ul>';
+
+                // Exibe os erros no div
+                if (errorDiv) {
+                    errorDiv.innerHTML = errorHtml;
+                } else {
+                    alert('Erros de validação. Veja o console.');
+                }
+
+            } else {
+                console.error('Erro no envio:', errorData);
+                if(errorDiv) {
+                    errorDiv.innerHTML = 'Ocorreu um erro inesperado. Tente novamente.';
+                } else {
+                    alert('Ocorreu um erro inesperado. Tente novamente.');
+                }
+            }
+        });
+    });
+});
+
+// ==========================================================
+// CÓDIGO DO NOVO INPUT FILE (DENTRO DO DOMContentLoaded)
+// ==========================================================
+
+// 1. Pega os elementos do DOM
+const inputImagemRobo = document.getElementById('imagem-robo');
+const nomeArquivoRoboSpan = document.getElementById('nome-arquivo-robo');
+
+// 2. Adiciona o listener de evento 'change' ao input de arquivo
+inputImagemRobo.addEventListener('change', () => {
+    // Verifica se algum arquivo foi selecionado
+    if (inputImagemRobo.files.length > 0) {
+        // Pega o nome do primeiro arquivo
+        const fileName = inputImagemRobo.files[0].name;
+        // Atualiza o texto do span
+        nomeArquivoRoboSpan.textContent = fileName;
+    } else {
+        // Se nenhum arquivo estiver selecionado (ex: o usuário cancelou a seleção)
+        nomeArquivoRoboSpan.textContent = 'Nenhum arquivo escolhido';
+    }
+});
+
+// 3. Adiciona a função de limpar o nome do arquivo ao fechar o modal
+const formRobo = document.getElementById('formCadastroRobo');
+const modalRobo = document.getElementById('modalCadastroRobo');
+
+// Modifica sua função de fechar ou adicione um listener para limpar
+const fechar = () => { 
+    modalRobo.style.display = 'none'; 
+    formRobo.reset(); 
+    if (errorDiv) errorDiv.innerHTML = '';
+    
+    // 🆕 NOVO: Limpa o texto ao fechar o modal/resetar o form
+    if (nomeArquivoRoboSpan) {
+        nomeArquivoRoboSpan.textContent = 'Nenhum arquivo escolhido';
+    }
+};
+
+// ==========================================================
+// LÓGICA DO NOVO INPUT FILE NO MODAL NOVA PEÇA (AJUSTADO)
+// ==========================================================
+const inputImagemPecaNova = document.getElementById('imagem-peca-nova');
+const nomeArquivoPecaNovaSpan = document.getElementById('nome-arquivo-peca-nova');
+
+// 1. Atualiza o nome do arquivo ao selecionar
+if (inputImagemPecaNova && nomeArquivoPecaNovaSpan) {
+    inputImagemPecaNova.addEventListener('change', () => {
+        if (inputImagemPecaNova.files.length > 0) {
+            const fileName = inputImagemPecaNova.files[0].name;
+            // O nome do arquivo é exibido no span abaixo do botão
+            nomeArquivoPecaNovaSpan.textContent = fileName;
+        } else {
+            nomeArquivoPecaNovaSpan.textContent = 'Nenhum arquivo escolhido';
+        }
+    });
+}
+
+// 2. Garante que o nome do arquivo seja resetado ao fechar o modal
+const formNovaPeca = document.getElementById('form-nova-peca'); // JÁ EXISTE
+const novaPecaModal = document.getElementById('novaPecaModal'); // JÁ EXISTE
+
+// --- Ajuste nos Listeners de Fechamento/Cancelamento ---
+
+// Fechar modal nova peça (Ao clicar no fundo)
+novaPecaModal.addEventListener('click', (e) => {
+    if (e.target === novaPecaModal) {
+        novaPecaModal.style.display = 'none';
+        formNovaPeca.reset();
+        // 🎯 Limpa o span externo
+        if (nomeArquivoPecaNovaSpan) {
+            nomeArquivoPecaNovaSpan.textContent = 'Nenhum arquivo escolhido';
+        }
+    }
+});
+
+// Botão cancelar do modal nova peça
+novaPecaModal.querySelector('.btn-modal-cancelar').addEventListener('click', () => {
+    novaPecaModal.style.display = 'none';
+    formNovaPeca.reset();
+    // 🎯 Limpa o span externo
+    if (nomeArquivoPecaNovaSpan) {
+        nomeArquivoPecaNovaSpan.textContent = 'Nenhum arquivo escolhido';
+    }
+});
+
+</script>
+
+{% endblock %}

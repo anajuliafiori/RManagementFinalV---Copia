@@ -1,0 +1,192 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Galeria - {{ categoria.nome }}{% endblock %}
+
+
+{% block content %}
+<style>
+        .voltar-categorias-topo{
+            color: rgba(255, 255, 255, 0.676);
+            text-decoration: none;
+            margin-left: 66vw;
+        }
+
+        .voltar-categorias-topo:hover{
+            color: white;
+        }
+    </style>
+<div class="main-container">
+
+    <div class="page-header">
+        <h1 class="page-title">{{ categoria.nome }}</h1>  
+        <a href="{% url 'arquivos:galeria_categorias' %}" class="voltar-categorias-topo">← Voltar para todas as pastas</a> 
+        <button type="button" class="btn-upload-foto" id="btnAbrirUploadModal">
+            <i class="fas fa-upload"></i> UPLOAD DE FOTO
+        </button>
+        
+    </div>
+
+    <div class="galeria-grid">
+        {% for foto in fotos %}
+        <div class="galeria-margin">
+            <div class="galeria-item">
+                <img src="{{ foto.imagem.url }}" alt="Foto da categoria {{ categoria.nome }}">
+                <div class="galeria-overlay">
+                    <button class="btn-abrir-overlay js-open-modal" data-image-url="{{ foto.imagem.url }}">
+                        <i class="fas fa-expand-arrows-alt"></i> Abrir
+                    </button>
+                    <form action="{% url 'arquivos:excluir_foto' foto.id %}" method="POST" onsubmit="return confirm('Tem certeza que deseja excluir esta foto?');">
+                        {% csrf_token %}
+                        <button type="submit" class="btn-excluir-overlay">
+                            <i class="fas fa-trash-alt"></i> Excluir
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+        {% empty %}
+            <p>Nenhuma foto foi adicionada ainda.</p>
+        {% endfor %}
+    </div>
+
+</div>
+
+<!-- Modal Lightbox -->
+<div id="modal-lightbox" class="modal-overlay">
+    <span class="modal-fechar" id="closeLightbox">&times;</span>
+    <img class="modal-conteudo" id="modal-imagem">
+</div>
+
+<!-- Modal Upload -->
+<div id="modal-upload-foto" class="modal-overlay" aria-hidden="true">
+    <div class="modal-conteudo" role="dialog" aria-modal="true">
+        
+        <span class="modal-fechar" id="closeUploadModal">&times;</span>
+        
+        <h1 class="page-title-modal-foto">Enviar Foto para: {{ categoria.nome }}</h1>
+        <br>
+
+        <div class="upload-form-container">
+            
+            <form method="POST" enctype="multipart/form-data" 
+                  action="{% url 'arquivos:galeria_fotos' categoria.id %}">
+                {% csrf_token %}
+
+                {% if form.errors %}
+                    <div id="form-errors" style="color: black; background: #fee; padding: 10px; border: 1px solid red; border-radius: 5px; margin-bottom: 15px; text-align: left;">
+                        <strong>Por favor, corrija os erros abaixo:</strong>
+                        <ul style="margin-top: 10px; padding-left: 20px; list-style-type: disc;">
+                            {% for field, errors in form.errors.items %}
+                                {% for error in errors %}
+                                    <li>{{ field|title }}: {{ error }}</li>
+                                {% endfor %}
+                            {% endfor %}
+                        </ul>
+                    </div>
+                {% endif %}
+
+                <div class="form-group">
+                    <label for="{{ form.imagem.id_for_label }}" class="custom-file-upload-foto">
+                        Clique aqui ou arraste uma imagem
+                    </label>
+                    
+                    {{ form.imagem }} 
+                    
+                    <img id="image-preview" src="#" alt="Preview da imagem" />
+                </div>
+                
+                {% if form.legenda %}
+                <div class="form-group form-group-legenda">
+                    <label for="{{ form.legenda.id_for_label }}">Legenda (opcional):</label>
+                    {{ form.legenda }}
+                </div>
+                {% endif %}
+
+                <button type="submit" class="btn-primary">
+                    Enviar Foto
+                </button>
+
+            </form>
+        </div>
+
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    
+    function openModal(el) {
+        if(el) el.style.display = 'flex';
+    }
+    function closeModal(el) {
+        if(el) el.style.display = 'none';
+    }
+
+    function setupModalClosers(modalEl, closeBtnEl) {
+        if (!modalEl || !closeBtnEl) return;
+        closeBtnEl.addEventListener('click', () => closeModal(modalEl));
+        modalEl.addEventListener('click', function(e) {
+            if (e.target === modalEl) closeModal(modalEl);
+        });
+    }
+
+    const modalLightbox = document.getElementById('modal-lightbox');
+    const modalImg = document.getElementById('modal-imagem');
+    const closeLightboxBtn = document.getElementById('closeLightbox');
+    setupModalClosers(modalLightbox, closeLightboxBtn);
+
+    document.querySelectorAll('.js-open-modal').forEach(button => {
+        button.addEventListener('click', function() {
+            modalImg.src = this.dataset.imageUrl;
+            openModal(modalLightbox);
+        });
+    });
+
+    const modalUpload = document.getElementById('modal-upload-foto');
+    const btnAbrirUpload = document.getElementById('btnAbrirUploadModal');
+    const closeUploadBtn = document.getElementById('closeUploadModal');
+    setupModalClosers(modalUpload, closeUploadBtn);
+
+    if (btnAbrirUpload) {
+        btnAbrirUpload.addEventListener('click', () => openModal(modalUpload));
+    }
+
+    const customUploadLabel = document.querySelector('.custom-file-upload-foto');
+    if (customUploadLabel) {
+        const inputId = customUploadLabel.getAttribute('for');
+        const inputReal = document.getElementById(inputId);
+        if (inputReal) {
+            customUploadLabel.addEventListener('click', function(e) {
+                e.preventDefault(); 
+                inputReal.click(); 
+            });
+        }
+    }
+
+    const inputImagemId = '{{ form.imagem.id_for_label|default_if_none:"" }}';
+    const inputImagem = document.getElementById(inputImagemId);
+    const imagePreview = document.getElementById('image-preview');
+    if (inputImagem && imagePreview) {
+        inputImagem.addEventListener('change', function() {
+            const [file] = inputImagem.files;
+            if (file) {
+                imagePreview.style.display = 'block';
+                imagePreview.src = URL.createObjectURL(file);
+            } else {
+                imagePreview.style.display = 'none';
+                imagePreview.src = '#';
+            }
+        });
+    }
+
+    const inputLegendaId = '{{ form.legenda.id_for_label|default_if_none:"" }}';
+    const inputLegenda = document.getElementById(inputLegendaId);
+    if (inputLegenda) inputLegenda.classList.add('modal-fotos-input-text');
+
+    const errorBox = document.getElementById('form-errors');
+    if (errorBox) openModal(modalUpload);
+
+});
+</script>
+{% endblock %}

@@ -1,0 +1,624 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block content %}
+{% include "gestao/menu_lateral.html" %}
+
+<div class="container-cat">
+
+    <div class="page-header">
+        <h1>{{ categoria.nome }}</h1>
+        <button id="abrir-modal-upload" class="upload-button">+ Fazer Upload de Arquivo</button>
+    </div>
+
+    <ul class="file-list">
+        {% for arquivo in arquivos %}
+            <li class="file-item">
+                <div class="file-info">
+                    <img src="{% static 'images/file.png' %}" alt="Ícone de arquivo" class="arquivos-icone-pasta">
+                    <span>{{ arquivo.nome }}</span> 
+                </div>
+                <div class="file-actions">
+                    {% with arquivo.arquivo.url|lower as file_url %}
+                        {% if ".png" in file_url or ".jpg" in file_url or ".jpeg" in file_url or ".gif" in file_url or ".svg" in file_url or ".webp" in file_url %}
+                            <a href="{{ arquivo.arquivo.url }}" target="_blank" class="btn-acao btn-ver">Ver</a>
+                        {% else %}
+                            <a href="{{ arquivo.arquivo.url }}" download class="btn-acao btn-baixar">Baixar</a>
+                        {% endif %}
+                    {% endwith %}
+                    
+                    <button type="button" 
+                            class="btn-acao btn-editar-modal" 
+                            onclick="abrirEditModal(
+                                '{{ arquivo.id }}', 
+                                '{{ arquivo.nome|escapejs }}', 
+                                '{{ arquivo.arquivo.name|escapejs }}'
+                            )">
+                        Editar
+                    </button>
+                    
+                    <button type="button" 
+                            class="btn-acao btn-excluir-modal"
+                            onclick="abrirDeleteModal(
+                                '{% url 'arquivos:excluir_arquivo' arquivo.id %}',
+                                '{{ arquivo.nome|escapejs }}'
+                            )">
+                        Excluir
+                    </button>
+                </div>
+            </li>
+        {% empty %}
+            <li class="file-item">Nenhum arquivo encontrado nesta categoria.</li>
+        {% endfor %}
+    </ul>
+
+    <a href="{% url 'arquivos:financeiro' %}" class="back-link">&larr; Voltar para todas as categorias</a>
+</div>
+
+<!-- ===================== MODAL DE UPLOAD ===================== -->
+<div id="modal-upload" class="modal-overlay">
+    <div class="modal-box">
+        <button type="button" class="btn-close" id="fechar-modal-upload">×</button>
+        <h2>Enviar Arquivo</h2>
+
+        <form id="uploadForm" action="{% url 'arquivos:upload_arquivo_categoria' categoria.id %}" method="POST" enctype="multipart/form-data" class="modal-form">
+            {% csrf_token %}
+            
+            <div class="input-group">
+                <label for="upload_nome" class="form-label visually-hidden">Nome do arquivo</label>
+                <input type="text" id="upload_nome" name="nome_personalizado" class="form-input" placeholder="Digite um nome para o arquivo" required>
+            </div>
+            
+            <label for="upload_arquivo" class="btn-file-upload">Escolher arquivo</label>
+            <div class="file-upload-container">
+                <input type="file" name="arquivo" id="upload_arquivo" required style="display: none;">
+                <span id="uploadFileName" class="file-name-display">Nenhum arquivo selecionado</span>
+            </div>
+            
+            <div class="modal-buttons">
+                <button type="submit" class="btn-save">ENVIAR</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ===================== MODAL DE EDIÇÃO ===================== -->
+<div id="editModal" class="modal-overlay">
+    <div class="modal-box">
+        <button type="button" class="btn-close" onclick="fecharEditModal()">×</button>
+        <h2>Editando o Arquivo</h2>
+
+        <form id="editForm" method="POST" enctype="multipart/form-data" class="modal-form">
+            {% csrf_token %}
+            <input type="hidden" name="arquivo_id" id="edit_arquivo_id">
+            
+            <div class="input-group">
+                <label for="edit_nome" class="form-label visually-hidden">Nome do arquivo</label>
+                <input type="text" id="edit_nome" name="nome" class="form-input">
+            </div>
+            
+            <p id="arquivoAtual" class="current-file-text">Arquivo atual: <strong id="currentFileNameDisplay"></strong></p>
+            
+            <label for="edit_arquivo" class="btn-file-upload">Alterar arquivo</label>
+            <div class="file-upload-container">
+                <input type="file" name="arquivo" id="edit_arquivo" style="display: none;">
+                <span id="newFileName" class="file-name-display">Nenhum arquivo novo selecionado</span>
+            </div>
+            
+            <div class="modal-buttons">
+                <button type="submit" class="btn-save">SALVAR ALTERAÇÕES</button>
+                <button type="button" class="btn-cancel" onclick="fecharEditModal()">CANCELAR</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ===================== MODAL DE EXCLUSÃO ===================== -->
+<div id="deleteModal" class="modal-overlay">
+    <div class="modal-box modal-box-danger">
+        <button type="button" class="btn-close" onclick="fecharDeleteModal()">×</button>
+        <h2 class="text-danger">Confirmar Exclusão</h2>
+        <p class="confirm-text">
+            Você tem certeza que deseja excluir permanentemente o arquivo: 
+            <br>
+            <strong id="deleteFileName">"nome do arquivo"</strong>?
+        </p>
+        <p class="warning-text">Esta ação não pode ser desfeita.</p>
+        <div class="modal-buttons-horizontal">
+            <button type="button" class="btn-cancel-danger" onclick="fecharDeleteModal()">Cancelar</button>
+            <a href="#" id="confirmDeleteLink" class="btn-confirm-danger">Sim, Excluir</a>
+        </div>
+    </div>
+</div>
+
+<style>
+  /* Estilos Gerais da Página */
+.container-cat {
+    padding: 20px;
+    color: #fff;
+    margin-left: 5vw;
+    margin-top: 4vh;
+    transition: margin-left 0.3s ease;
+}
+
+  
+  .page-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 40px;
+      margin-bottom: 40px;
+      gap: 30px;
+  }
+  
+  .upload-button {
+      background-color: #8000ff;
+      color: white;
+      text-decoration: none;
+      padding: 10px 15px;
+      border-radius: 5px;
+      font-weight: bold;
+      border: none;
+      cursor: pointer;
+      transition: all 0.2s ease-in-out;
+  }
+  
+  .upload-button:hover {
+      background-color: #9936fc;
+      transform: translateY(-2px);
+  }
+  
+  .file-list {
+      list-style: none;
+      padding: 0;
+  }
+  
+  .file-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 15px;
+      background-color: rgba(255, 255, 255, 0.05);
+      margin-bottom: 10px;
+      border-radius: 8px;
+      border-left: 4px solid transparent;
+      transition: all 0.3s ease;
+  }
+  
+  .file-item:hover {
+      background-color: rgba(255, 255, 255, 0.1);
+      transform: translateX(5px);
+      border-left: 4px solid #9933FF;
+  }
+  
+  .file-info {
+      display: flex;
+      align-items: center;
+      gap: 15px;
+  }
+  
+  /* Estilo unificado para botões de ação (Ver, Baixar, Editar, Excluir) */
+  .file-actions .btn-acao { 
+      color: white;
+      text-decoration: none;
+      margin-left: 10px;
+      padding: 6px 12px;
+      border-radius: 5px;
+      font-size: 14px;
+      font-weight: 500;
+      transition: background-color 0.2s ease;
+      background-color: #585858; /* Fundo padrão Cinza para Ver, Baixar e Editar */
+      border: none;
+      cursor: pointer;
+      font-family: inherit;
+      display: inline-block; /* Garante que <a> e <button> se comportem de forma semelhante */
+  }
+  
+  .file-actions .btn-excluir-modal {
+      background-color: #b91c1c; /* Fundo vermelho para Excluir */
+  }
+  
+  .file-actions .btn-acao:hover {
+      filter: brightness(1.2);
+  }
+  
+  .back-link {
+      display: inline-block;
+      margin-top: 2rem;
+      color: #ccc;
+      text-decoration: none;
+  }
+  
+  .back-link:hover {
+      color: #fff;
+  }
+  
+  
+  /* ======================================= */
+  /* === ESTILO UNIFICADO PARA OS MODAIS === */
+  /* ======================================= */
+  
+  .modal-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.8);
+      backdrop-filter: blur(5px); /* Efeito Borrado */
+      display: none;
+      justify-content: center;
+      align-items: center;
+      z-index: 999;
+  }
+  
+  .modal-box {
+      background: #252538;
+      padding: 2.5rem;
+      border-radius: 20px;
+      width: 90%;
+      max-width: 420px;
+      box-shadow: none;
+      text-align: center;
+      color: white;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1rem;
+      border-left: 4px solid #8300E1;
+  }
+  
+  .modal-box h2 {
+      font-size: 1.8rem;
+      margin: 0;
+      margin-bottom: 0.5rem;
+      font-weight: 600;
+  }
+  
+  .modal-form {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      width: 100%;
+      gap: 1rem;
+  }
+  
+  .input-group {
+      width: 100%;
+  }
+  
+  .form-input {
+      width: 100%;
+      padding: 12px;
+      border-radius: 50px;
+      border: 1px solid white;
+      background: transparent;
+      color: #fff;
+      font-size: 1rem;
+      text-align: center;
+      box-sizing: border-box;
+      margin-top: 4px;
+  }
+  
+  .form-input::placeholder {
+      color: #aaa;
+      text-align: center;
+  }
+  
+  .form-input:focus {
+      outline: none;
+      border-color: #a020f0;
+  }
+  
+  .form-label {
+      font-size: 0.9rem;
+      color: #d3d3d3;
+  }
+  
+  .current-file-text {
+      color: #ccc;
+      font-size: 0.9rem;
+      margin: -0.5rem 0;
+  }
+  
+  .current-file-text strong {
+      color: #fff;
+      font-weight: 600;
+  }
+  
+  .file-upload-container {
+      width: 100%;
+      padding: 1rem;
+      border-radius: 50px;
+      border: 1px solid white;
+      background: transparent;
+      box-sizing: border-box;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.6rem;
+  }
+  
+  .btn-file-upload {
+      background: #8000ff;
+      color: white;
+      border: none;
+      padding: 10px 28px;
+      border-radius: 50px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: all 0.3s;
+      width: 80%;
+  }
+  
+  .btn-file-upload:hover {
+      background: #a64dff;
+  }
+  
+  .file-name-display {
+      font-size: 0.8rem;
+      color: #ccc;
+      margin-top: 5px;
+  }
+  
+  .modal-buttons {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.5rem;
+  }
+  
+  .btn-save {
+      background-color: #8000ff;
+      color: white;
+      border: none;
+      padding: 12px 28px;
+      border-radius: 50px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: background 0.3s;
+      width: 100%;
+      font-size: 1rem;
+      text-transform: uppercase;
+      margin-left: -0.1vw;
+  }
+  
+  .btn-save:hover {
+      background-color: #9734fa;
+      transform: scale(1);
+  }
+  
+  .btn-cancel {
+      background: transparent;
+      border: none;
+      color: #d3d3d3;
+      padding: 10px 28px;
+      border-radius: 50px;
+      font-weight: bold;
+      cursor: pointer;
+      text-transform: uppercase;
+      margin-left: -0.2vw;
+  }
+  
+  .btn-cancel:hover {
+      color: white;
+      background-color: transparent;
+  }
+  
+  .btn-close {
+      position: absolute;
+      top: 15px;
+      right: 20px;
+      background: none;
+      border: none;
+      color: white;
+      font-size: 1.8rem;
+      cursor: pointer;
+      line-height: 1;
+  }
+  
+  .visually-hidden {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      padding: 0;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      border: 0;
+  }
+  
+  /* Estilos de exclusão */
+  .modal-box-danger {
+      background: #252538;
+      box-shadow: none; 
+  }
+  
+  .text-danger {
+      color: #ff4d4d;
+  }
+  
+  .confirm-text {
+      font-size: 1.1rem;
+      line-height: 1.5;
+      color: #f0f0f0;
+  }
+  
+  .confirm-text strong {
+      color: #ff8a8a; 
+      font-weight: 600;
+  }
+  
+  .warning-text {
+      color: #ffacac;
+      font-size: 0.9rem;
+      font-style: italic;
+  }
+  
+  .modal-buttons-horizontal {
+      display: flex;
+      justify-content: center;
+      gap: 1rem;
+      margin-top: 1rem;
+      width: 100%;
+  }
+  
+  .btn-confirm-danger {
+      background-color: #8000ff;
+      color: white;
+      padding: 10px 24px;
+      border: none;
+      border-radius: 8px;
+      font-weight: bold;
+      text-decoration: none;
+      cursor: pointer;
+      transition: background-color 0.2s;
+  }
+  .btn-confirm-danger:hover {
+      background-color: #a64dff; 
+  }
+  
+  .btn-cancel-danger {
+      background-color: #3f3f5a;
+      color: white;
+      padding: 10px 24px;
+      border: none;
+      border-radius: 8px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: background-color 0.2s;
+  }
+  .btn-cancel-danger:hover {
+      background-color: #36364d;
+  }
+  </style>
+  
+  
+  <script>
+      // ================================================================= //
+      // ================= LÓGICA PARA O MODAL DE UPLOAD ================= //
+      // ================================================================= //
+      const btnAbrirUpload = document.getElementById('abrir-modal-upload');
+      const modalUpload = document.getElementById('modal-upload');
+      const btnFecharUpload = document.getElementById('fechar-modal-upload');
+      const uploadFileInput = document.getElementById('upload_arquivo');
+      const uploadFileName = document.getElementById('uploadFileName');
+  
+      // Abre o modal de Upload
+      if (btnAbrirUpload) {
+          btnAbrirUpload.addEventListener('click', e => {
+              e.preventDefault();
+              modalUpload.style.display = 'flex';
+          });
+      }
+  
+      // Fecha o modal de Upload
+      if (btnFecharUpload) {
+          btnFecharUpload.addEventListener('click', () => {
+              modalUpload.style.display = 'none';
+          });
+      }
+  
+      // Mostra o nome do arquivo selecionado no modal de Upload
+      if (uploadFileInput) {
+          uploadFileInput.addEventListener('change', () => {
+              uploadFileName.textContent = uploadFileInput.files[0]?.name || "Nenhum arquivo selecionado";
+          });
+      }
+  
+  
+      // ================================================================= //
+      // ================= LÓGICA PARA O MODAL DE EDIÇÃO ================= //
+      // ================================================================= //
+      const editFileInput = document.getElementById('edit_arquivo');
+      const newFileNameDisplay = document.getElementById('newFileName');
+  
+      // Função para ABRIR o modal de Edição
+      function abrirEditModal(id, nome, arquivoPath) {
+          const editModal = document.getElementById("editModal");
+          const editForm = document.getElementById("editForm");
+          const currentFileNameDisplay = document.getElementById("currentFileNameDisplay");
+  
+          // Mostra o modal
+          editModal.style.display = "flex";
+  
+          // Obtém o nome real do arquivo a partir do caminho (path)
+          // Ex: "/media/arquivos/WIN_20251020_14_50_27_Proj.jpg" -> "WIN_20251020_14_50_27_Proj.jpg"
+          const realFileName = arquivoPath.split('/').pop();
+  
+          // Preenche os campos com os dados do arquivo
+          document.getElementById("edit_arquivo_id").value = id;
+          document.getElementById("edit_nome").value = nome;
+          
+          // CORREÇÃO: Exibe apenas o nome do arquivo, sem o caminho completo
+          currentFileNameDisplay.textContent = realFileName;
+          
+          // Reseta o campo de upload de arquivo
+          if(editFileInput) editFileInput.value = ""; 
+          if(newFileNameDisplay) newFileNameDisplay.textContent = 'Nenhum arquivo novo selecionado';
+          
+          // Define a URL de action do formulário dinamicamente
+          if(editForm) editForm.action = `/arquivos/arquivo/editar/${id}/`;
+      }
+      
+      // Função para FECHAR o modal de Edição
+      function fecharEditModal() {
+          document.getElementById("editModal").style.display = "none";
+      }
+      
+      // Mostra o nome do novo arquivo selecionado no modal de Edição
+      if (editFileInput) {
+          editFileInput.addEventListener('change', function() {
+              if (newFileNameDisplay) {
+                  newFileNameDisplay.textContent = this.files.length > 0 ? this.files[0].name : 'Nenhum arquivo novo selecionado';
+              }
+          });
+      }
+  
+  
+      // =================================================================== //
+      // ================= LÓGICA PARA O MODAL DE EXCLUSÃO ================= //
+      // =================================================================== //
+      
+      // Função para ABRIR o modal de Exclusão
+      function abrirDeleteModal(deleteUrl, fileName) {
+          const deleteModal = document.getElementById("deleteModal");
+          if (deleteModal) {
+              document.getElementById("deleteFileName").textContent = `"${fileName}"`;
+              document.getElementById("confirmDeleteLink").href = deleteUrl;
+              deleteModal.style.display = "flex";
+          }
+      }
+  
+      // Função para FECHAR o modal de Exclusão
+      function fecharDeleteModal() {
+          const deleteModal = document.getElementById("deleteModal");
+          if (deleteModal) {
+              deleteModal.style.display = "none";
+          }
+      }
+  
+  
+      // =================================================================== //
+      // ============== LÓGICA GERAL (FECHAR MODAL AO CLICAR FORA) ========= //
+      // =================================================================== //
+      window.addEventListener('click', e => { 
+          if (e.target === modalUpload) {
+              modalUpload.style.display = 'none';
+          }
+          const editModal = document.getElementById("editModal");
+          if (e.target === editModal) {
+              editModal.style.display = 'none';
+          }
+          const deleteModal = document.getElementById("deleteModal");
+          if (e.target === deleteModal) {
+              deleteModal.style.display = 'none';
+          }
+      });
+  </script>
+
+
+{{ block.super }}
+{% endblock %}

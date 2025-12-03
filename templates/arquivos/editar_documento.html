@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block content %} <br><br><br>
+
+<h1>Editar Documento Financeiro</h1>
+<form action="{% url 'arquivos:editar_documento' documento.id %}" method="POST" enctype="multipart/form-data">
+  {% csrf_token %}
+  <label for="nome">Novo nome do arquivo:</label><br/>
+  <input type="text" name="nome" id="nome" value="{{ documento.nome }}" required><br/><br/>
+  <label for="arquivo">Substituir arquivo (opcional):</label><br/>
+  <input type="file" name="arquivo"><br/><br/>
+  <button type="submit">Salvar Alterações</button>
+</form>
+<a href="{% url 'arquivos:financeiro' %}">⬅ Voltar</a>
+{% endblock %}

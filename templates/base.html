@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+
+<head>
+ <meta charset="UTF-8" />
+ <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+ <title>RManagement</title>
+ {% load static %}
+ <link rel="icon" href="{% static 'images/favicon.png' %}" type="image/png">
+   <link rel="stylesheet" type="text/css" href="{% static 'css/style.css' %}" />
+ <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+</head>
+
+<body>
+
+ {% if request.session.usuario_id %}
+ <header class="header">
+  <nav class="navbar">
+   <a href="{% url 'gestao:kanban_view' %}"><img class="logo" src="{% static 'images/logo_menu.png' %}" alt="Logo RManagement" /></a>
+   <div class="nav-links">
+    <a class="navegacao" href="{% url 'gestao:kanban_view' %}">Tarefas</a>
+    <a class="navegacao" href="{% url 'gestao:robo_list' %}">Robôs</a>
+    <a class="navegacao" href="{% url 'arquivos:galeria_categorias' %}">Galeria</a>
+    <a class="navegacao" href="{% url 'api:lista_eventos' %}">Eventos</a>
+    <a class="navegacao" href="{% url 'core:timeline' %}">Temporadas</a>
+   </div>
+
+   <div class="user-profile-container">
+    <img class="profile" id="profile-icon" src="{% static 'images/profile.png' %}" alt="Perfil" />
+        
+            <div class="profile-dropdown" id="profile-dropdown">
+      {% if usuario_logado %}
+      <div class="dropdown-header">
+        <p class="user-name">{{ usuario_logado.nome }}</p>
+        <p class="user-email">{{ usuario_logado.email }}</p>
+      </div>
+      {% endif %}
+
+            <a href="#" id="meu-perfil-trigger" class="meu-perfil-link">
+       <i class="fas fa-user"></i>
+       <span>Meu Perfil</span>
+      </a>
+
+                  <a href="{% url 'usuario:logout' %}" class="logout-link">
+        <i class="fas fa-sign-out-alt"></i>
+        <span>Sair</span>
+      </a>
+    </div>
+   </div>
+   </nav>
+ </header>
+ {% endif %}
+
+ <main class="container-principal">{% block content %}{% endblock content %}</main>
+
+ {% if request.session.usuario_id %}
+
+  <footer class="footer">
+  <div class="footer-container">
+      <div class="footer-logo">
+    <img src="{% static 'images/logo_menu.png' %}" alt="Logo">
+   </div>
+
+      <div class="footer-right">
+    <div class="footer-section">
+     <h3>Redes Sociais</h3>
+     <ul class="footer-menu">
+      <li><a href="#"><img src="{% static 'images/instagram.png' %}" alt=""> RManagement</a></li>
+      <li><a href="#"><img src="{% static 'images/linkedin.png' %}" alt=""> RManagement</a></li>
+      <li><a href="#"><img src="{% static 'images/youtube.png' %}" alt=""> RManagement</a></li>
+     </ul>
+    </div>
+
+    <div class="footer-section">
+     <h3>Suporte</h3>
+     <p><img src="{% static 'images/whatsapp.png' %}" alt=""> (17) 98831-0446</p>
+     <p><img src="{% static 'images/email.png' %}" alt=""> rmanagement.suporte@gmail.com</p>
+    </div>
+   </div>
+  </div>
+ </footer>
+
+ {% endif %}
+
+<div id="modal-meu-perfil" class="modal-perfil">
+  <div class="modal-perfil-content">
+    <span class="modal-perfil-close-btn">&times;</span>
+
+    <img src="{% static 'images/profile.png' %}" alt="Foto de Perfil" class="modal-perfil-img">
+
+    <h2>Meu Perfil</h2>
+    {% if usuario_logado %}
+    <p><strong>Nome:</strong> {{ usuario_logado.nome }}</p>
+    <p><strong>Email:</strong> {{ usuario_logado.email }}</p>
+
+    <a href="{% url 'usuario:logout' %}" class="modal-perfil-logout-btn">
+      Sair
+    </a>
+    {% else %}
+    <p>Informações não disponíveis.</p>
+    {% endif %}
+  </div>
+</div>
+
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  // --- Elementos do Dropdown ---
+  const profileIcon = document.getElementById('profile-icon');
+  const profileDropdown = document.getElementById('profile-dropdown');
+
+  // --- NOVOS ELEMENTOS DO MODAL ---
+  const modalPerfil = document.getElementById('modal-meu-perfil');
+  const modalTrigger = document.getElementById('meu-perfil-trigger');
+  const closeModalBtn = document.querySelector('.modal-perfil-close-btn');
+
+  // --- Lógica do Dropdown (existente) ---
+  if (profileIcon && profileDropdown) {
+    profileIcon.addEventListener('click', function(event) {
+      event.stopPropagation();
+      profileDropdown.classList.toggle('show');
+    });
+ 
+    profileDropdown.addEventListener('click', function(event) {
+      // Impede que cliques dentro do dropdown o fechem
+      // (Exceto o clique no trigger do modal, que tratamos abaixo)
+      event.stopPropagation();
+    });
+  }
+
+  // --- NOVA LÓGICA DO MODAL ---
+  if (modalPerfil && modalTrigger && closeModalBtn) {
+    
+    // 1. Abrir o modal ao clicar em "Meu Perfil"
+    modalTrigger.addEventListener('click', function(event) {
+      event.preventDefault(); // Impede que o link '#' mude a URL
+      modalPerfil.classList.add('show'); // Abre o modal
+      profileDropdown.classList.remove('show'); // Fecha o dropdown
+    });
+
+    // 2. Fechar o modal ao clicar no 'X'
+    closeModalBtn.addEventListener('click', function() {
+      modalPerfil.classList.remove('show'); // Fecha o modal
+    });
+  }
+
+  // --- Lógica de clique global (atualizada) ---
+  window.addEventListener('click', function(event) {
+    
+    // Fecha o DROPDOWN se clicar fora dele
+    if (profileDropdown && profileDropdown.classList.contains('show')) {
+      profileDropdown.classList.remove('show');
+    }
+
+    // Fecha o MODAL se clicar fora do conteúdo (no fundo escuro)
+    if (modalPerfil && event.target == modalPerfil) {
+      modalPerfil.classList.remove('show');
+    }
+  });
+});
+</script>
+
+<div vw class="enabled">
+  <div vw-access-button class="active"></div>
+  <div vw-plugin-wrapper>
+    <div class="vw-plugin-top-wrapper"></div>
+  </div>
+</div>
+<script src="https://vlibras.gov.br/app/vlibras-plugin.js"></script>
+<script>
+  new window.VLibras.Widget('https://vlibras.gov.br/app');
+</script>
+
+</body>
+</html>

@@ -1,0 +1,195 @@
+{% extends "base.html" %}
+{% load static %}
+{% block content %}
+{% include "gestao/menu_lateral.html" %}
+<div class="container-feedbacks">
+    <div class="header-feedbacks">
+        <h1 class="page-title-feedbacks">
+            <img src="{% static 'images/feedbacks.png' %}" alt="Ícone Feedbacks" class="feedbacks-icone-titulo">
+            Feedbacks
+        </h1>
+
+        {% if usuario_logado.funcao != "Membro" %}
+            <button id="open-modal" class="add-button">+</button>
+        {% endif %}
+    </div>
+
+    {% for f in feedbacks %}
+    <div class="card-feedbacks">
+        <div class="media-box">
+            <span class="media-label">Média<br>Mensal</span><br>
+            {{ f.media }}
+        </div>
+
+        <h2>FEEDBACK DO MÊS DE {{ f.get_mes_display|upper }}
+            <br>
+            {% with membro=f.membros.all.first %}
+               {% if membro %}
+                  <span class="nombre-membros">
+                     Membro: {{ membro.nome|upper }}
+                  </span>
+               {% else %}
+                  <span class="nombre-membros">
+                     (NÃO CADASTRADO)
+                  </span>
+               {% endif %}
+            {% endwith %}
+        </h2>
+
+        <div class="checklist">
+            {% if f.entregou_atividades %}<p class="checked-item">Entregou todas as atividades propostas</p>{% endif %}
+            {% if f.foi_treinos %}<p class="checked-item">Foi em todos os treinos</p>{% endif %}
+            {% if f.participou_oficinas %}<p class="checked-item">Participou de oficinas</p>{% endif %}
+        </div>
+
+        {% if f.obs %}
+        <div class="obs">
+            <strong>OBS:</strong>
+            <p>{{ f.obs|linebreaksbr }}</p>
+        </div>
+        {% endif %}
+    </div>
+    {% empty %}
+    <p class="no-feedback">Nenhum feedback cadastrado ainda.</p>
+    {% endfor %}
+</div>
+
+
+{% if usuario_logado.funcao != "Membro" %}
+<div id="modal-feedbacks" class="modal-feedbacks">
+    <div class="modal-feedbacks-content">
+        <button class="modal-feedbacks-close" id="close-modal-feedbacks">&times;</button>
+        <div class="conteudo-feedbacks">
+            <br>
+            <h2 class="novo-feedback">NOVO FEEDBACK</h2>
+
+            <form id="feedback-form" method="post">
+                {% csrf_token %}
+                <div class="form-field" id="mes">
+                    {{ form.mes.label_tag }}
+                    {{ form.mes }}
+                </div>
+                <div class="form-section">
+                    <label for="nome-membros" class="form-label">Membros</label>
+
+                    <select id="nome-membros" name="membros" required>
+                        <option value="">Selecione um membro</option>
+                        {% for m in membros %}
+                        <option value="{{ m.id }}">{{ m.nome }}</option>
+                        {% endfor %}
+                    </select>
+
+                </div>
+                <p style="margin-top: 10px; color: #fff;">
+                    <strong id="nome-selecionado"></strong>
+                </p>
+
+                <div class="form-field checkbox-group">
+                    <div class="checkbox-item">
+                        {{ form.entregou_atividades }}
+                        {{ form.entregou_atividades.label_tag }}
+                    </div>
+                    <div class="checkbox-item">
+                        {{ form.foi_treinos }}
+                        {{ form.foi_treinos.label_tag }}
+                    </div>
+                    <div class="checkbox-item">
+                        {{ form.participou_oficinas }}
+                        {{ form.participou_oficinas.label_tag }}
+                    </div>
+                </div>
+
+                <div class="form-field" id="obser">
+                    {{ form.obs.label_tag }}
+                    {{ form.obs }}
+                </div>
+                <div class="form-field" id="media">
+                    {{ form.media.label_tag }}
+                    {{ form.media }}
+                </div>
+                <button type="submit" id="confirm-button-feedbacks">Confirmar</button>
+            </form>
+        </div>
+        <br>
+    </div>
+</div>
+{% endif %}
+
+
+<script>
+    document.addEventListener("DOMContentLoaded", function () {
+        const modal = document.getElementById("modal-feedbacks");
+        const openBtn = document.getElementById("open-modal");
+        const closeBtn = document.getElementById("close-modal-feedbacks");
+        const form = document.getElementById("feedback-form");
+        const container = document.querySelector(".container-feedbacks");
+
+        if (openBtn) {
+            openBtn.addEventListener("click", () => modal.style.display = "flex");
+        }
+
+        if (closeBtn) {
+            closeBtn.addEventListener("click", () => modal.style.display = "none");
+        }
+
+        modal.addEventListener("click", (e) => {
+            if (e.target === modal) modal.style.display = "none";
+        });
+
+        form.addEventListener("submit", function (e) {
+            e.preventDefault();
+            const formData = new FormData(form);
+
+            fetch("{% url 'gestao:cadastrar_feedbacks' %}", {
+                method: "POST",
+                body: formData,
+                headers: { "X-Requested-With": "XMLHttpRequest" },
+            })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+
+                        const card = document.createElement("div");
+                        card.classList.add("card-feedbacks");
+                        card.innerHTML = `
+                    <div class="media-box">
+                        <span class="media-label">Média Mensal</span><br>
+                        ${data.media}
+                    </div>
+                    <h2>FEEDBACK DO MÊS DE ${data.mes.toUpperCase()}</h2>
+                    <div class="checklist">
+                        ${data.entregou_atividades ? "<p class='checked-item'>Entregou todas as atividades propostas</p>" : ""}
+                        ${data.foi_treinos ? "<p class='checked-item'>Foi em todos os treinos</p>" : ""}
+                        ${data.participou_oficinas ? "<p class='checked-item'>Participou de oficinas</p>" : ""}
+                    </div>
+                    ${data.obs ? `<div class="obs"><strong>OBS:</strong><p>${data.obs}</p></div>` : ""}
+                `;
+                        container.appendChild(card);
+
+                        form.reset();
+                        modal.style.display = "none";
+                    } else {
+                        console.error("Erros:", data.errors);
+                        alert("Erro ao salvar o feedback. Verifique os campos.");
+                    }
+                })
+                .catch(err => {
+                    console.error(err);
+                    alert("Erro de conexão ao enviar o formulário.");
+                });
+        });
+    });
+
+    document.addEventListener("DOMContentLoaded", function () {
+        const menu = document.querySelector(".menu-lateral");
+        const botao = document.querySelector("#toggle-menu");
+
+        if (botao && menu) {
+            botao.addEventListener("click", () => {
+                menu.classList.toggle("ativo");
+            });
+        }
+    });
+</script>
+
+{% endblock %}

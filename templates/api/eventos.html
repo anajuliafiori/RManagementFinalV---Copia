@@ -1,0 +1,195 @@
+{% extends 'base.html' %}
+{% load static %} 
+
+{% block content %}
+
+<div class="eventos-container">
+    <h1 class="titulo-pagina">Próximos Eventos</h1>
+
+    {% for evento in eventos %}
+    <div class="card-evento" 
+         data-nome="{{ evento.nome }}"
+         data-local="{{ evento.local }}"
+         data-descricao-detalhada="{{ evento.descricao_detalhada }}"
+         data-date-start-raw="{{ evento.dateStart_raw }}"
+         data-date-end-raw="{{ evento.dateEnd_raw }}"
+         data-imagem-url="{{ evento.imagem_url }}"
+         data-ingresso-url="{{ evento.ingresso_url }}"
+         data-icone-logo="{{ evento.icone_logo }}" role="button" 
+         tabindex="0">
+        
+        <div class="data">
+            {{ evento.data_formatada|safe }}
+        </div>
+        <div class="detalhes">
+            <p class="local">{{ evento.local }}</p>
+            <p class="nome-evento">{{ evento.nome }}</p>
+            <p class="descricao">{{ evento.descricao }}</p>
+            
+            {% if evento.icone_logo == 'first' %}
+                <img src="{% static 'images/logo-first.png' %}" alt="Logo FIRST" class="organizador-logo">
+            {% elif evento.icone_logo == 'obr' %}
+                <img src="{% static 'images/logo-obr.png' %}" alt="Logo OBR" class="organizador-logo">
+            {% else %}
+                <img src="{% static 'images/logo-first.png' %}" alt="Logo" class="organizador-logo">
+            {% endif %}
+            
+        </div>
+        <div class="seta">
+            &rsaquo;
+        </div>
+    </div>
+    {% empty %}
+        <div class="card-evento-vazio">
+            <p class="nome-evento">Nenhum evento futuro encontrado no momento.</p>
+        </div>
+    {% endfor %}
+</div>
+
+<div id="eventos-modal-overlay" class="eventos-modal-overlay">
+    <div id="eventos-modal-content" class="eventos-modal-content">
+        <button id="eventos-modal-close-btn" class="eventos-modal-close-btn">&times;</button>
+        
+        <img id="eventos-modal-image" src="" alt="Banner do Evento" class="eventos-modal-image">
+        <div class="eventos-modal-body">
+            <p id="eventos-modal-date-long" class="eventos-modal-date-long"></p>
+            <h2 id="eventos-modal-title" class="eventos-modal-title"></h2>
+            
+            <img id="eventos-modal-logo-img" src="{% static 'images/logo-first.png' %}" alt="Logo" class="eventos-modal-logo">
+            
+            <p id="eventos-modal-description" class="eventos-modal-description"></p>
+            
+            <div class="eventos-modal-actions">
+                <a id="eventos-modal-calendar-link" href="#" target="_blank" class="eventos-modal-btn-secondary">
+                    Adicionar ao calendário 
+                    <img src="{% static 'images/calendario-icon.png' %}" alt="" class="eventos-modal-btn-icon">
+                </a>
+                <a id="eventos-modal-ingresso-link" href="https://www.portaldaindustria.com.br/sesi/canais/torneio-de-robotica/" target="_blank" class="eventos-modal-btn-primary">
+                    Adquirir ingresso online 
+                    <span style="font-size: 1.2em; vertical-align: middle;">&#8599;</span>
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // --- Funções Auxiliares (Data Longa e Google Calendar) ---
+    function formatarDataLongaJS(isoDataInicio, isoDataFim) {
+        if (!isoDataInicio || isoDataInicio === "None") return "Data indisponível";
+        const meses = ["JANEIRO", "FEVEREIRO", "MARÇO", "ABRIL", "MAIO", "JUNHO", "JULHO", "AGOSTO", "SETEMBRO", "OUTUBRO", "NOVEMBRO", "DEZEMBRO"];
+        const dias = ["DOMINGO", "SEGUNDA-FEIRA", "TERÇA-FEIRA", "QUARTA-FEIRA", "QUINTA-FEIRA", "SEXTA-FEIRA", "SÁBADO"];
+        try {
+            const dataInicio = new Date(isoDataInicio);
+            const dataFim = new Date(isoDataFim);
+            const diaSemanaInicio = dias[dataInicio.getUTCDay()];
+            const diaSemanaFim = dias[dataFim.getUTCDay()];
+            const diaInicio = dataInicio.getUTCDate();
+            const diaFim = dataFim.getUTCDate();
+            const mes = meses[dataInicio.getUTCMonth()];
+            const ano = dataInicio.getUTCFullYear();
+            if (diaInicio === diaFim) {
+                return `${diaSemanaInicio.toUpperCase()}, ${String(diaInicio).padStart(2, '0')} DE ${mes} DE ${ano}`;
+            } else {
+                return `${diaSemanaInicio.toUpperCase()} - ${diaSemanaFim.toUpperCase()}, ${String(diaInicio).padStart(2, '0')} - ${String(diaFim).padStart(2, '0')} DE ${mes} DE ${ano}`;
+            }
+        } catch (e) { return "Data indisponível"; }
+    }
+    function formatarParaGoogleCalendar(isoString) {
+        if (!isoString || isoString === "None") return '';
+        return isoString.replace(/-|:|\.\d+/g, '').split('Z')[0];
+    }
+
+    // --- Lógica Principal do Modal ---
+    document.addEventListener("DOMContentLoaded", () => {
+        
+        // --- (NOVO) Mapeia os nomes dos logos para os caminhos estáticos ---
+        const logoPaths = {
+            'first': "{% static 'images/logo-first.png' %}",
+            'obr': "{% static 'images/logo-obr.png' %}",
+            'default': "{% static 'images/logo-first.png' %}" // Padrão
+        };
+        
+        // Pega elementos do DOM
+        const modalOverlay = document.getElementById("eventos-modal-overlay");
+        const modalContent = document.getElementById("eventos-modal-content");
+        const modalCloseBtn = document.getElementById("eventos-modal-close-btn");
+        const allEventCards = document.querySelectorAll(".card-evento");
+
+        // Pega elementos de DENTRO do modal
+        const modalImage = document.getElementById("eventos-modal-image");
+        const modalDateLong = document.getElementById("eventos-modal-date-long");
+        const modalTitle = document.getElementById("eventos-modal-title");
+        const modalDescription = document.getElementById("eventos-modal-description");
+        const modalCalendarLink = document.getElementById("eventos-modal-calendar-link");
+        const modalIngressoLink = document.getElementById("eventos-modal-ingresso-link");
+        const modalLogoImg = document.getElementById("eventos-modal-logo-img"); // (NOVO)
+
+        // Função para ABRIR o modal
+        function openModal(card) {
+            const data = card.dataset;
+            const dataLongaFormatada = formatarDataLongaJS(data.dateStartRaw, data.dateEndRaw);
+            
+            // Constrói a URL do Google Calendar
+            const googleStartDate = formatarParaGoogleCalendar(data.dateStartRaw);
+            const googleEndDate = formatarParaGoogleCalendar(data.dateEndRaw);
+            const baseUrl = "https://www.google.com/calendar/render?action=TEMPLATE";
+            const params = new URLSearchParams();
+            params.append('text', data.nome);
+            if (googleStartDate && googleEndDate) {
+                params.append('dates', `${googleStartDate}/${googleEndDate}`);
+            }
+            params.append('details', data.descricaoDetalhada);
+            params.append('location', data.local);
+            const googleCalendarUrl = `${baseUrl}&${params.toString()}`;
+
+            // Preenche o modal com os dados
+            modalImage.src = data.imagemUrl;
+            modalDateLong.textContent = dataLongaFormatada;
+            modalTitle.textContent = data.nome;
+            modalDescription.textContent = data.descricaoDetalhada;
+            modalIngressoLink.href = data.ingressoUrl;
+            modalCalendarLink.href = googleCalendarUrl;
+            
+            // --- (NOVO) Define o logo dinâmico no modal ---
+            const icone = data.iconeLogo;
+            modalLogoImg.src = logoPaths[icone] || logoPaths['default'];
+            
+            // Mostra o modal
+            modalOverlay.style.display = "flex";
+            setTimeout(() => {
+                modalContent.classList.add("eventos-modal-content-show");
+                modalOverlay.classList.add("eventos-modal-overlay-show");
+            }, 10);
+        }
+
+        // Função para FECHAR o modal
+        function closeModal() {
+            modalContent.classList.remove("eventos-modal-content-show");
+            modalOverlay.classList.remove("eventos-modal-overlay-show");
+            setTimeout(() => {
+                modalOverlay.style.display = "none";
+                modalImage.src = "";
+            }, 300);
+        }
+
+        // Adiciona os Event Listeners
+        allEventCards.forEach(card => {
+            card.addEventListener("click", () => openModal(card));
+            card.addEventListener("keydown", (e) => {
+                if (e.key === "Enter") openModal(card);
+            });
+        });
+        modalCloseBtn.addEventListener("click", closeModal);
+        modalOverlay.addEventListener("click", (e) => {
+            if (e.target === modalOverlay) closeModal();
+        });
+        document.addEventListener("keydown", (e) => {
+            if (e.key === "Escape" && modalOverlay.style.display === "flex") {
+                closeModal();
+            }
+        });
+    });
+</script>
+
+{% endblock %}

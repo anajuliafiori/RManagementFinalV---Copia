@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block content %}
+<br>
+<br>
+<br>
+    <h1>Criar Nova Categoria</h1>
+    <a href="{% url 'arquivos:financeiro' %}">⬅ Voltar para Financeiro</a>
+
+    <form action="{% url 'arquivos:criar_categoria_financeiro' %}" method="POST">
+        {% csrf_token %}
+        <label for="nome">Nome da Categoria:</label><br/>
+        <input type="text" name="nome" id="nome" required><br/><br/>
+        <button type="submit">Criar Categoria</button>
+    </form>
+{% endblock %}

@@ -1,0 +1,519 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block content %}
+
+<div class="container-principal-tarefas">
+    {% include "gestao/menu_lateral.html" %}
+
+    <div class="conteudo-kanban">
+
+        <div class="colunas-kanban">
+
+            <!-- COLUNA A FAZER -->
+            <div class="coluna" data-status="a_fazer">
+                <h3>A Fazer</h3>
+                <div class="tarefas">
+                    {% if tarefas_afazer %}
+                        {% for tarefa in tarefas_afazer %}
+                        <div class="card-tarefa" draggable="true" data-id="{{ tarefa.id }}" data-status="{{ tarefa.status }}">
+                            <div class="card-header">
+                                <p class="descricao {% if tarefa.status == 'pronto' %}concluida{% endif %}">
+                                    <b>{{ tarefa.descricao }}</b>
+                                </p>
+                                <input type="checkbox" class="checkbox-tarefa" {% if tarefa.status == 'pronto' %}checked{% endif %}>
+                            </div>
+                            <span>Responsável: {{ tarefa.membro_responsavel.nome }}</span><br>
+                            <span class="data-entrega" data-raw="{{ tarefa.data|date:'Y-m-d' }}">
+                                <i class="fa-regular fa-clock"></i>
+                                {{ tarefa.data|date:"d \\d\\e M" }}
+                            </span>
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                        <p class="sem-tarefas">Sem tarefas</p>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- COLUNA EM ANDAMENTO -->
+            <div class="coluna" data-status="fazendo">
+                <h3>Em Andamento</h3>
+                <div class="tarefas">
+                    {% if tarefas_fazendo %}
+                        {% for tarefa in tarefas_fazendo %}
+                        <div class="card-tarefa" draggable="true" data-id="{{ tarefa.id }}" data-status="{{ tarefa.status }}">
+                            <div class="card-header">
+                                <p class="descricao {% if tarefa.status == 'pronto' %}concluida{% endif %}">
+                                    <b>{{ tarefa.descricao }}</b>
+                                </p>
+                                <input type="checkbox" class="checkbox-tarefa" {% if tarefa.status == 'pronto' %}checked{% endif %}>
+                            </div>
+                            <span>Responsável: {{ tarefa.membro_responsavel.nome }}</span><br>
+                            <span class="data-entrega" data-raw="{{ tarefa.data|date:'Y-m-d' }}">
+                                <i class="fa-regular fa-clock"></i>
+                                {{ tarefa.data|date:"d \\d\\e M" }}
+                            </span>
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                        <p class="sem-tarefas">Sem tarefas</p>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- COLUNA CONCLUÍDO -->
+            <div class="coluna" data-status="pronto">
+                <h3>Concluído</h3>
+                <div class="tarefas">
+                    {% if tarefas_pronto %}
+                        {% for tarefa in tarefas_pronto %}
+                        <div class="card-tarefa" draggable="true" data-id="{{ tarefa.id }}" data-status="{{ tarefa.status }}">
+                            <div class="card-header">
+                                <p class="descricao {% if tarefa.status == 'pronto' %}concluida{% endif %}">
+                                    <b>{{ tarefa.descricao }}</b>
+                                </p>
+                                <input type="checkbox" class="checkbox-tarefa" {% if tarefa.status == 'pronto' %}checked{% endif %}>
+                            </div>
+                            <span>Responsável: {{ tarefa.membro_responsavel.nome }}</span><br>
+                            <span class="data-entrega" data-raw="{{ tarefa.data|date:'Y-m-d' }}">
+                                <i class="fa-regular fa-clock"></i>
+                                {{ tarefa.data|date:"d \\d\\e M" }}
+                            </span>
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                        <p class="sem-tarefas">Sem tarefas</p>
+                    {% endif %}
+                </div>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+<!-- Botão flutuante -->
+<button class="botao-flutuante" id="abrirModal">+</button>
+
+<!-- Modal -->
+<div id="modalTarefa" class="modal">
+    <div class="modal-conteudo">
+        <button class="fechar" id="fecharModal">&times;</button>
+        <h2>Nova Tarefa</h2>
+
+        <form id="formTarefa" method="POST" action="{% url 'gestao:criar_tarefa' %}">
+            {% csrf_token %}
+            <div class="form-grupo">
+                <label for="nome">Nome:</label>
+                <input type="text" id="nome" name="nome" required>
+            </div>
+
+            <div class="form-grupo">
+                <label for="membro_responsavel">Membro responsável:</label>
+                <select id="membro_responsavel" name="membro_responsavel" required>
+                    <option value="">Selecione um membro</option>
+                    {% for usuario in usuarios %}
+                    <option value="{{ usuario.id }}">{{ usuario.nome }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="form-grupo">
+                <label for="data">Data de Entrega:</label>
+                <input type="date" id="data" name="data" required>
+            </div>
+
+            <br>
+            <button type="submit" id="botaoSalvar" class="botao-salvar">Salvar</button>
+            <button type="button" id="botaoExcluir" class="botao-excluir" style="display: none;">Excluir Tarefa</button>
+        </form>
+    </div>
+</div>
+
+<!-- Scripts -->
+<script>
+function getCookie(name) {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== '') {
+        const cookies = document.cookie.split(';');
+        for (let cookie of cookies) {
+            cookie = cookie.trim();
+            if (cookie.startsWith(name + '=')) {
+                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                break;
+            }
+        }
+    }
+    return cookieValue;
+}
+const csrftoken = getCookie('csrftoken');
+
+const modal = document.getElementById('modalTarefa');
+const abrirModal = document.getElementById('abrirModal');
+const fecharModal = document.getElementById('fecharModal');
+const form = document.getElementById('formTarefa');
+const botaoSalvar = document.getElementById('botaoSalvar');
+
+// Abrir e fechar modal
+abrirModal.addEventListener('click', () => {
+    modal.style.display = 'flex';
+    form.reset();
+    form.action = "{% url 'gestao:criar_tarefa' %}";
+    document.querySelector('#modalTarefa h2').textContent = 'Nova Tarefa';
+    botaoSalvar.textContent = 'Salvar';
+    botaoExcluir.style.display = 'none';
+});
+fecharModal.addEventListener('click', () => modal.style.display = 'none');
+window.addEventListener('click', e => { if (e.target === modal) modal.style.display = 'none'; });
+
+// Atualizar "Sem tarefas"
+function atualizarMensagensVazias() {
+    document.querySelectorAll('.coluna').forEach(c => {
+        const tarefas = c.querySelectorAll('.card-tarefa');
+        const msg = c.querySelector('.sem-tarefas');
+        if (msg) msg.style.display = tarefas.length === 0 ? 'block' : 'none';
+    });
+}
+
+// === DRAG & DROP ===
+document.addEventListener('DOMContentLoaded', () => {
+    atualizarMensagensVazias();
+
+    const colunas = document.querySelectorAll('.coluna');
+    let draggedCard = null;
+
+    document.querySelectorAll('.card-tarefa').forEach(card => {
+        card.setAttribute('draggable', true);
+
+        card.addEventListener('dragstart', () => {
+            draggedCard = card;
+            setTimeout(() => card.classList.add('invisible'), 0);
+        });
+
+        card.addEventListener('dragend', () => {
+            if (draggedCard) draggedCard.classList.remove('invisible');
+            draggedCard = null;
+        });
+    });
+
+    colunas.forEach(coluna => {
+        coluna.addEventListener('dragover', e => e.preventDefault());
+        coluna.addEventListener('drop', e => {
+            e.preventDefault();
+            if (!draggedCard) return;
+            coluna.querySelector('.tarefas').appendChild(draggedCard);
+            atualizarMensagensVazias();
+
+            const tarefaId = draggedCard.dataset.id;
+            const novoStatus = coluna.dataset.status;
+
+            fetch(`/gestao/atualizar_tarefa/${tarefaId}/`, {
+                method: 'POST',
+                headers: {'X-CSRFToken': csrftoken,'Content-Type': 'application/json'},
+                body: JSON.stringify({ status: novoStatus })
+            });
+        });
+    });
+
+    // === Checkbox Concluído ===
+    document.querySelectorAll('.checkbox-tarefa').forEach(checkbox => {
+        checkbox.addEventListener('change', function () {
+            const card = this.closest('.card-tarefa');
+            const tarefaId = card.dataset.id;
+            const novoStatus = this.checked ? 'pronto' : 'a_fazer';
+            const desc = card.querySelector('.descricao');
+            desc.classList.toggle('concluida', this.checked);
+
+            fetch(`/gestao/atualizar_tarefa/${tarefaId}/`, {
+                method: 'POST',
+                headers: {'X-CSRFToken': csrftoken,'Content-Type': 'application/json'},
+                body: JSON.stringify({ status: novoStatus })
+            }).then(() => atualizarMensagensVazias());
+        });
+    });
+
+    // === Cores de datas ===
+    atualizarCoresDatas();
+});
+
+function atualizarCoresDatas() {
+    const hoje = new Date();
+    document.querySelectorAll('.data-entrega').forEach(spanData => {
+        const textoData = spanData.dataset.raw;
+        if (!textoData) return;
+        const dataEntrega = new Date(textoData + "T00:00:00");
+        const diffDias = Math.ceil((dataEntrega - hoje) / (1000 * 60 * 60 * 24));
+
+        spanData.classList.remove('atrasada', 'proxima', 'normal');
+        if (diffDias < 0) spanData.classList.add('atrasada');
+        else if (diffDias <= 2) spanData.classList.add('proxima');
+        else spanData.classList.add('normal');
+    });
+}
+
+// === Clique para editar ===
+document.querySelectorAll('.card-tarefa').forEach(card => {
+    card.addEventListener('click', e => {
+        if (e.target.classList.contains('checkbox-tarefa')) return;
+
+        const id = card.dataset.id;
+        const nome = card.querySelector('.descricao b').textContent.trim();
+        const data = card.querySelector('.data-entrega').dataset.raw;
+        const responsavelTexto = card.querySelector('span').textContent.trim();
+        const nomeResponsavel = responsavelTexto.replace('Responsável:', '').trim();
+
+        modal.style.display = 'flex';
+        document.querySelector('#modalTarefa h2').textContent = 'Editar Tarefa';
+        botaoSalvar.textContent = 'Salvar Alterações';
+        document.getElementById('nome').value = nome;
+        document.getElementById('data').value = data;
+
+        const select = document.getElementById('membro_responsavel');
+        for (let opt of select.options) opt.selected = (opt.textContent.trim() === nomeResponsavel);
+
+        form.action = `/gestao/editar_tarefa/${id}/`;
+    });
+});
+
+// DRAG & DROP (único bloco consolidado)
+        const colunas = document.querySelectorAll('.coluna');
+        let draggedCard = null;
+
+        // delegação: adicionar listeners aos cards existentes
+        document.querySelectorAll('.card-tarefa').forEach(card => {
+            card.setAttribute('draggable', true);
+
+            card.addEventListener('dragstart', () => {
+                draggedCard = card;
+                setTimeout(() => card.classList.add('invisible'), 0);
+            });
+
+            card.addEventListener('dragend', () => {
+                if (draggedCard) draggedCard.classList.remove('invisible');
+                draggedCard = null;
+            });
+        });
+
+        colunas.forEach(coluna => {
+            coluna.addEventListener('dragover', e => e.preventDefault());
+
+            coluna.addEventListener('drop', e => {
+                e.preventDefault();
+                if (!draggedCard) return;
+
+                const tarefasContainer = coluna.querySelector('.tarefas');
+                tarefasContainer.appendChild(draggedCard);
+
+                // atualiza mensagens "Sem tarefas"
+                atualizarMensagensVazias();
+
+                // Atualiza o status no backend
+                const tarefaId = draggedCard.dataset.id;
+                const novoStatus = coluna.dataset.status;
+
+                fetch(`/gestao/atualizar_tarefa/${tarefaId}/`, {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRFToken': csrftoken,
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ status: novoStatus }),
+                })
+                .then(res => res.json())
+                .then(data => {
+                    if (!data.success) {
+                        console.error('Erro ao atualizar status:', data.error);
+                        // opcional: voltar o card para a coluna anterior se quiser
+                    }
+                })
+                .catch(err => console.error('Erro na rede:', err));
+            });
+        });
+
+        // Checkbox: marcar/desmarcar concluído
+        document.querySelectorAll('.checkbox-tarefa').forEach(checkbox => {
+            checkbox.addEventListener('change', function () {
+                const card = this.closest('.card-tarefa');
+                const tarefaId = card.dataset.id;
+                const novoStatus = this.checked ? 'pronto' : 'a_fazer';
+
+                // Atualiza visual local
+                const desc = card.querySelector('.descricao');
+                if (this.checked) {
+                    card.classList.add('concluida');
+                    if (desc) desc.classList.add('concluida');
+                } else {
+                    card.classList.remove('concluida');
+                    if (desc) desc.classList.remove('concluida');
+                }
+
+                // Atualiza no backend
+                fetch(`/gestao/atualizar_tarefa/${tarefaId}/`, {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRFToken': csrftoken,
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ status: novoStatus }),
+                })
+                .then(res => res.json())
+                .then(data => {
+                    if (!data.success) console.error("Erro ao marcar concluído:", data.error);
+                    else {
+                        // se marcou como pronto, move visualmente para a coluna 'pronto'
+                        if (novoStatus === 'pronto') {
+                            const colunaPronto = document.querySelector('.coluna[data-status="pronto"] .tarefas');
+                            if (colunaPronto) colunaPronto.appendChild(card);
+                        } else {
+                            const colunaAfazer = document.querySelector('.coluna[data-status="a_fazer"] .tarefas');
+                            if (colunaAfazer) colunaAfazer.appendChild(card);
+                        }
+                        atualizarMensagensVazias();
+                    }
+                })
+                .catch(err => console.error(err));
+            });
+        });
+
+        // === DESTACAR DATAS CONFORME O PRAZO ===
+    function atualizarCoresDatas() {
+        const hoje = new Date();
+        document.querySelectorAll('.card-tarefa').forEach(card => {
+            const spanData = card.querySelector('.data-entrega');
+            if (!spanData) return;
+
+            const textoData = spanData.dataset.raw; // formato "YYYY-MM-DD"
+            if (!textoData) return;
+
+            const dataEntrega = new Date(textoData + "T00:00:00");
+            const diffDias = Math.ceil((dataEntrega - hoje) / (1000 * 60 * 60 * 24));
+
+            spanData.classList.remove('atrasada', 'proxima', 'normal');
+            if (diffDias < 0) {
+                spanData.classList.add('atrasada'); // vermelho
+            } else if (diffDias <= 2) {
+                spanData.classList.add('proxima'); // amarela
+            } else {
+                spanData.classList.add('normal'); // cor padrão
+            }
+        });
+    }
+
+    // roda ao carregar
+    document.addEventListener('DOMContentLoaded', atualizarCoresDatas);
+
+     const cards = document.querySelectorAll('.card-tarefa');
+    const columns = document.querySelectorAll('.coluna');
+
+    cards.forEach(card => {
+        card.setAttribute('draggable', true);
+
+        card.addEventListener('dragstart', () => {
+            card.classList.add('dragging');
+        });
+
+        card.addEventListener('dragend', () => {
+            card.classList.remove('dragging');
+            card.classList.add('dropped');
+            setTimeout(() => card.classList.remove('dropped'), 300);
+        });
+    });
+
+    columns.forEach(coluna => {
+        coluna.addEventListener('dragover', e => {
+            e.preventDefault();
+            coluna.classList.add('hovered');
+            const dragging = document.querySelector('.dragging');
+            const afterElement = getDragAfterElement(coluna, e.clientY);
+            if (afterElement == null) {
+                coluna.appendChild(dragging);
+            } else {
+                coluna.insertBefore(dragging, afterElement);
+            }
+        });
+
+        coluna.addEventListener('dragleave', () => {
+            coluna.classList.remove('hovered');
+        });
+
+        coluna.addEventListener('drop', () => {
+            coluna.classList.remove('hovered');
+        });
+    });
+
+    // função auxiliar: posiciona o card corretamente no drop
+    function getDragAfterElement(container, y) {
+        const draggableElements = [...container.querySelectorAll('.card-tarefa:not(.dragging)')];
+        return draggableElements.reduce((closest, child) => {
+            const box = child.getBoundingClientRect();
+            const offset = y - box.top - box.height / 2;
+            if (offset < 0 && offset > closest.offset) {
+                return { offset: offset, element: child };
+            } else {
+                return closest;
+            }
+        }, { offset: Number.NEGATIVE_INFINITY }).element;
+    }
+
+    const botaoExcluir = document.getElementById('botaoExcluir');
+
+// Quando abrir o modal para editar
+document.querySelectorAll('.card-tarefa').forEach(card => {
+    card.addEventListener('click', (e) => {
+        if (e.target.classList.contains('checkbox-tarefa')) return;
+
+        const id = card.dataset.id;
+        const nome = card.querySelector('.descricao b').textContent.trim();
+        const data = card.querySelector('.data-entrega').dataset.raw;
+        const responsavelTexto = card.querySelector('span').textContent.trim();
+        const nomeResponsavel = responsavelTexto.replace('Responsável:', '').trim();
+
+        modal.style.display = 'flex';
+        document.querySelector('#modalTarefa h2').textContent = 'Editar Tarefa';
+        botaoSalvar.textContent = 'Salvar Alterações';
+        botaoExcluir.style.display = 'block'; // mostra o botão de excluir
+
+        document.getElementById('nome').value = nome;
+        document.getElementById('data').value = data;
+
+        const select = document.getElementById('membro_responsavel');
+        for (let opt of select.options) {
+            opt.selected = (opt.textContent.trim() === nomeResponsavel);
+        }
+
+        // guarda ID da tarefa atual
+        form.action = `/gestao/editar_tarefa/${id}/`;
+        botaoExcluir.dataset.id = id;
+    });
+});
+
+// Clique para excluir
+botaoExcluir.addEventListener('click', () => {
+    const id = botaoExcluir.dataset.id;
+    if (!id) return;
+
+    if (confirm("Tem certeza que deseja excluir esta tarefa?")) {
+        fetch(`/gestao/excluir_tarefa/${id}/`, {
+            method: 'POST',
+            headers: { 'X-CSRFToken': getCookie('csrftoken') }
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.success) {
+                // Remove o card visualmente
+                const card = document.querySelector(`.card-tarefa[data-id="${id}"]`);
+                if (card) card.remove();
+                atualizarMensagensVazias();
+                modal.style.display = 'none';
+            } else {
+                alert('Erro ao excluir: ' + (data.error || 'desconhecido'));
+            }
+        })
+        .catch(err => console.error('Erro ao excluir:', err));
+    }
+});
+
+   
+</script>
+
+{% endblock %}

@@ -1,0 +1,18 @@
+<!-- templates/arquivos/criar_pasta.html -->
+{% extends "base.html" %}
+{% load static %}
+
+{% block content %}
+<br>
+<br>
+<br>
+    <h1>Criar Nova Pasta</h1>
+    <a href="{% url 'arquivos:arquivos' %}">⬅ Voltar para Arquivos</a>
+
+    <form action="{% url 'arquivos:criar_pasta' %}" method="POST">
+        {% csrf_token %}
+        <label for="nome">Nome da Pasta:</label><br/>
+        <input type="text" name="nome" id="nome" required><br/><br/>
+        <button type="submit">Criar Pasta</button>
+    </form>
+{% endblock %}

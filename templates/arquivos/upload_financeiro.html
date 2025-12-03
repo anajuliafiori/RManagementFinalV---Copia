@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% load static %}
+{% block content %} <br><br><br>
+
+<h1>Upload de Documento Financeiro</h1>
+<form action="{% url 'arquivos:upload_financeiro' %}" method="POST" enctype="multipart/form-data">
+  {% csrf_token %}
+  <label>Nome do arquivo:</label><br/>
+  <input type="text" name="nome" required><br/>
+  <label>Pasta:</label><br/>
+  <select name="pasta" required>
+    {% for pasta in pastas %}
+      <option value="{{ pasta.id }}">{{ pasta.nome }}</option>
+    {% endfor %}
+  </select><br/>
+  <label>Arquivo:</label><br/>
+  <input type="file" name="arquivo" required><br/><br/>
+  <button type="submit">Enviar</button>
+</form>
+<a href="{% url 'arquivos:financeiro' %}">⬅ Voltar</a>
+{% endblock %}

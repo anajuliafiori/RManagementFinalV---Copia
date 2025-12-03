@@ -1,0 +1,52 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Cadastro de Peças{% endblock %}
+
+{% block content %}
+
+<div class="page-cadastro-peca">
+
+  <div class="cadastro-wrapper">
+    <div class="cadastro-card">
+      <h2>CADASTRO DE PEÇA</h2>
+
+      <!-- Adicionado o id="pecaForm" para o JavaScript funcionar -->
+      <form method="POST" enctype="multipart/form-data" id="pecaForm">
+        {% csrf_token %}
+
+        <label for="id_nome">Nome da Peça</label>
+        {{ form.nome }}
+
+        <label for="id_codigo">Código</label>
+        {{ form.codigo }}
+
+        <label for="id_descricao">Descrição</label>
+        {{ form.descricao }}
+
+        <div class="upload-box">
+          <label for="id_imagem" class="upload-label">
+            <i class="fa fa-upload"></i> Upload de Foto
+          </label>
+          {{ form.imagem }}
+        </div>
+
+        <div class="botoes">
+          <a href="{% url 'gestao:listar_pecas' %}" class="btn cancelar">CANCELAR</a>
+          <!-- Removido o id="abrirModal" que não é mais necessário -->
+          <button type="submit" class="btn salvar">SALVAR</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL DE CONFIRMAÇÃO -->
+  <div class="modal-peca-overlay" id="modalPeca">
+    <div class="modal-peca">
+      <h3>Peça cadastrada com sucesso!</h3>
+      <!-- O botão agora é um link para a lista de peças -->
+      <a href="{% url 'gestao:listar_pecas' %}" class="modal-peca-fechar">CONCLUÍDO</a>
+    </div>
+  </div>
+
+</div>
+{% endblock %}

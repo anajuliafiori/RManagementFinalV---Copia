@@ -1,0 +1,254 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Peças Cadastradas{% endblock %}
+
+{% block content %}
+<div class="page-listar-pecas">
+
+  <div class="pecas-card">
+   
+    <div class="card-header">
+      <svg xmlns="http://www.w3.org/2000/svg&quot; width="32" height="32" fill="currentColor" viewBox="0 0 16 16">
+        <path fill-rule="evenodd" d="M7.646 4.646a.5.5 0 0 1 .708 0l6 6a.5.5 0 0 1-.708.708L8 5.707l-5.646 5.647a.5.5 0 0 1-.708-.708l6-6z"/>
+      </svg>
+      <h2>Peças Cadastradas</h2>
+    </div>
+
+    <a href="{% url 'gestao:cadastrarPecas' %}" class="btn-nova-peca">
+      <svg xmlns="http://www.w3.org/2000/svg&quot; width="24" height="24" fill="currentColor" viewBox="0 0 16 16">
+        <path d="M8 4a.5.5 0 0 1 .5.5v3h3a.5.5 0 0 1 0 1h-3v3a.5.5 0 0 1-1 0v-3h-3a.5.5 0 0 1 0-1h3v-3A.5.5 0 0 1 8 4z"/>
+      </svg>
+      Nova peça
+    </a>
+
+    <ul class="pecas-lista">
+      {% if pecas %}
+        {% for peca in pecas %}
+          <li class="peca-item" id="peca-item-{{ peca.id }}">
+            <div class="peca-info">
+              <!-- ATUALIZAÇÃO: Adicionado ID na imagem -->
+              {% if peca.imagem %}
+                <img src="{{ peca.imagem.url }}" alt="Imagem da {{ peca.nome }}" class="peca-imagem" id="peca-imagem-{{ peca.id }}">
+              {% else %}
+                <img src="https://placehold.co/60x60/40404e/FFFFFF?text=Peça" alt="Imagem Padrão" class="peca-imagem" id="peca-imagem-{{ peca.id }}">
+              {% endif %}
+              <span class="peca-nome" id="peca-nome-{{ peca.id }}">{{ peca.nome }}</span>
+            </div>
+           
+            <div class="peca-acoes">
+              <a href="#" class="acao-editar"
+                 data-peca-id="{{ peca.id }}"
+                 data-peca-nome="{{ peca.nome }}"
+                 data-peca-codigo="{{ peca.codigo|default:'' }}"
+                 data-peca-descricao="{{ peca.descricao|default:'' }}">Editar</a>
+                 
+              <a href="#" class="acao-excluir"
+                 data-peca-id="{{ peca.id }}"
+                 data-peca-nome="{{ peca.nome }}">Excluir</a>
+            </div>
+          </li>
+        {% endfor %}
+      {% else %}
+        <p class="nenhuma-peca">Nenhuma peça cadastrada ainda.</p>
+      {% endif %}
+    </ul>
+  </div>
+
+  <!-- ======================= MODAIS ======================= -->
+
+  <div class="modal-overlay" id="editModal"
+       data-peca-id=""
+       data-url-base="{% url 'gestao:editar_peca' 0 %}">
+    <div class="modal-content">
+      <span class="close-modal">&times;</span>
+      <h2>Editar Peça</h2>
+      <p>Modifique os dados da peça <strong id="editPecaNome"></strong>.</p>
+     
+      <!-- ATUALIZAÇÃO: Adicionado enctype para permitir upload de arquivos -->
+      <form class="modal-form" id="form-editar-peca" enctype="multipart/form-data">
+        {% csrf_token %}
+        <label for="nome-peca-modal">Nome da Peça</label>
+        <input type="text" id="nome-peca-modal" name="nome" placeholder="Nome da Peça">
+       
+        <label for="codigo-peca-modal">Código</label>
+        <input type="text" id="codigo-peca-modal" name="codigo" placeholder="Código">
+       
+        <label for="descricao-peca-modal">Descrição</label>
+        <textarea id="descricao-peca-modal" name="descricao" placeholder="Descrição" rows="4"></textarea>
+
+        <!-- ATUALIZAÇÃO: Adicionado campo de upload de imagem -->
+        <label for="imagem-peca-modal">Trocar Imagem (Opcional)</label>
+        <input type="file" id="imagem-peca-modal" name="imagem">
+
+        <button type="submit" class="btn-modal-salvar">Salvar Alterações</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="deleteModal"
+       data-peca-id=""
+       data-url-base="{% url 'gestao:excluir_peca' 0 %}">
+    <div class="modal-content">
+      <span class="close-modal">&times;</span>
+      <h2>Confirmar Exclusão</h2>
+      <p>Tem certeza que deseja excluir a peça <strong id="deletePecaNome"></strong>? Esta ação não pode ser desfeita.</p>
+      <div class="modal-botoes-confirmacao">
+        <button class="btn-modal-cancelar">Cancelar</button>
+        <button class="btn-modal-excluir" id="btn-confirmar-exclusao">Sim, Excluir</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ======================= JAVASCRIPT ATUALIZADO ======================= -->
+<script>
+function getCookie(name) {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== '') {
+        const cookies = document.cookie.split(';');
+        for (let i = 0; i < cookies.length; i++) {
+            const cookie = cookies[i].trim();
+            if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                break;
+            }
+        }
+    }
+    return cookieValue;
+}
+const csrftoken = getCookie('csrftoken');
+
+
+document.addEventListener('DOMContentLoaded', () => {
+   
+    const editButtons = document.querySelectorAll('.acao-editar');
+    const deleteButtons = document.querySelectorAll('.acao-excluir');
+    const editModal = document.getElementById('editModal');
+    const deleteModal = document.getElementById('deleteModal');
+    const editPecaNomeEl = document.getElementById('editPecaNome');
+    const deletePecaNomeEl = document.getElementById('deletePecaNome');
+    const editForm = document.getElementById('form-editar-peca');
+    const deleteConfirmButton = document.getElementById('btn-confirmar-exclusao');
+
+    const closeModals = () => {
+        document.querySelectorAll('.modal-overlay').forEach(modal => {
+            modal.style.display = 'none';
+        });
+        // Limpa o campo de arquivo ao fechar o modal
+        document.getElementById('imagem-peca-modal').value = '';
+    };
+
+    // --- LÓGICA PARA ABRIR O MODAL DE EDIÇÃO ---
+    editButtons.forEach(button => {
+        button.addEventListener('click', (e) => {
+            e.preventDefault();
+            const pecaId = button.getAttribute('data-peca-id');
+            const pecaNome = button.getAttribute('data-peca-nome');
+            const pecaCodigo = button.getAttribute('data-peca-codigo');
+            const pecaDescricao = button.getAttribute('data-peca-descricao');
+
+            editPecaNomeEl.textContent = `"${pecaNome}"`;
+            document.getElementById('nome-peca-modal').value = pecaNome;
+            document.getElementById('codigo-peca-modal').value = pecaCodigo;
+            document.getElementById('descricao-peca-modal').value = pecaDescricao;
+           
+            editModal.setAttribute('data-peca-id', pecaId);
+            editModal.style.display = 'flex';
+        });
+    });
+
+    // --- LÓGICA PARA ABRIR O MODAL DE EXCLUSÃO ---
+    deleteButtons.forEach(button => {
+        button.addEventListener('click', (e) => {
+            e.preventDefault();
+            // CORREÇÃO DO ERRO DE DIGITAÇÃO:
+            const pecaId = button.getAttribute('data-peca-id'); // Estava 'data-peco-id'
+            const pecaNome = button.getAttribute('data-peca-nome');
+
+            deletePecaNomeEl.textContent = `"${pecaNome}"`;
+            deleteModal.setAttribute('data-peca-id', pecaId);
+            deleteModal.style.display = 'flex';
+        });
+    });
+
+    // --- LÓGICA PARA FECHAR OS MODAIS ---
+    document.querySelectorAll('.modal-overlay').forEach(modal => {
+        modal.addEventListener('click', (e) => {
+            if (e.target === modal) closeModals();
+        });
+    });
+    document.querySelectorAll('.close-modal, .btn-modal-cancelar').forEach(button => {
+        button.addEventListener('click', () => closeModals());
+    });
+
+    // --- [CORRIGIDO] LÓGICA PARA SALVAR A EDIÇÃO (COM IMAGEM) ---
+    editForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+       
+        const pecaId = editModal.getAttribute('data-peca-id');
+        const baseUrl = editModal.getAttribute('data-url-base');
+        const url = baseUrl.replace('0', pecaId);
+
+        // 1. Criar FormData a partir do formulário
+        // O FormData vai pegar automaticamente os campos nome, codigo, descricao e a imagem
+        const formData = new FormData(editForm);
+       
+        // 2. Opcional: Adicionar/sobrescrever campos se os nomes do formulário não baterem
+        // Neste caso, os names (nome, codigo, descricao, imagem) já batem,
+        // então o new FormData(editForm) já fez tudo.
+
+        fetch(url, {
+            method: 'POST',
+            headers: {
+                // NÃO definimos 'Content-Type'. O browser fará isso
+                // automaticamente para multipart/form-data
+                'X-CSRFToken': csrftoken
+            },
+            body: formData // Enviamos o FormData em vez de JSON
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.status === 'success') {
+                // Atualiza o nome e a imagem na lista
+                document.getElementById(`peca-nome-${pecaId}`).textContent = data.peca.nome;
+                if(data.peca.imagem_url) { // Se o backend retornar uma nova URL de imagem
+                    document.getElementById(`peca-imagem-${pecaId}`).src = data.peca.imagem_url;
+                }
+                closeModals();
+            } else {
+                console.error('Erro ao salvar:', data.message);
+                alert('Ocorreu um erro ao salvar.');
+            }
+        });
+    });
+
+    // --- LÓGICA PARA CONFIRMAR A EXCLUSÃO (Já estava correta) ---
+    deleteConfirmButton.addEventListener('click', () => {
+        const pecaId = deleteModal.getAttribute('data-peca-id');
+        const baseUrl = deleteModal.getAttribute('data-url-base');
+        const url = baseUrl.replace('0', pecaId);
+
+        fetch(url, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrftoken
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.status === 'success') {
+                document.getElementById(`peca-item-${pecaId}`).remove();
+                closeModals();
+            } else {
+                console.error('Erro ao excluir:', data.message);
+                alert('Ocorreu um erro ao excluir.');
+            }
+        });
+    });
+});
+</script>
+
+{% endblock %}

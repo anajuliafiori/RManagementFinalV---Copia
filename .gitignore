@@ -1,0 +1,15 @@
+# Ignorar arquivos temporários e compilados
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Ignorar banco de dados local
+db.sqlite3
+
+# Ignorar pastas de mídia (imagens pesadas)
+media/
+
+# Ignorar variáveis de ambiente e pastas virtuais
+.env
+venv/
+.venv/

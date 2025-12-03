@@ -1,0 +1,181 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Login / Cadastro{% endblock %}
+
+{% block extra_css %}
+<style>
+.messages-container {
+  z-index: 1000;
+  width: 100%; 
+  margin-bottom: 20px;
+  display: flex; /* CHAVE: Habilita o Flexbox */
+  justify-content: center; /* CHAVE: Centraliza horizontalmente o item filho (.message) */
+}
+
+.message {
+  padding: 15px;
+  
+  /* Usamos 'width' e removemos o 'margin: auto' pois o Flexbox faz o trabalho */
+  width: 95%; 
+  margin: 0 0 20px 0; /* Espaçamento abaixo da mensagem */
+  margin-left: 5vw;
+  
+  text-align: center; /* Centraliza o texto DENTRO da mensagem */
+      
+  border-radius: 5px;
+  font-size: 1em;
+  box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+}
+    .message.success {
+      background-color: #d4edda;
+      color: #155724;
+      border: 1px solid #c3e6cb;
+    }
+    .message.error {
+      background-color: #f8d7da;
+      color: #721c24;
+      border: 1px solid #f5c6cb;
+    }
+    .form-error {
+      color: #721c24;
+      font-size: 0.9em;
+      margin-top: 5px;
+      margin-bottom: 10px;
+      display: block;
+      text-align: left;
+    }
+    .form-error-general {
+      color: #721c24;
+      background-color: #f8d7da;
+      border: 1px solid #f5c6cb;
+      padding: 10px;
+      border-radius: 5px;
+      margin-bottom: 15px;
+      text-align: left;
+    }
+    .sign-up-container .field-wrap {
+      margin-bottom: 10px;
+      width: 100%;
+    }
+    .field-wrap label {
+      display: block;
+      text-align: left;
+      margin-bottom: 3px;
+      font-size: 0.9em;
+      font-weight: 600;
+    }
+    .field-wrap input {
+      width: 100%;
+    }
+    .sign-in-container form input {
+      margin-bottom: 10px; 
+    }
+  </style>
+{% endblock extra_css %}
+
+{% block content %}
+
+
+<div class="container-auth" id="container">
+
+  <div class="form-container sign-up-container">
+    <form method="post" action="?modo=cadastro"> 
+      {% csrf_token %}
+      <br>
+      <h1>Cadastrar-se</h1>
+      
+      {% if form_cadastro.non_field_errors %}
+        <div class="form-error-general">
+          {% for error in form_cadastro.non_field_errors %}
+            <span>{{ error }}</span>
+          {% endfor %}
+        </div>
+      {% endif %}
+
+      {% for field in form_cadastro %}
+      <div class="field-wrap">
+        <label for="{{ field.id_for_label }}">{{ field.label }}:</label>
+        {{ field }}
+        {% if field.errors %}
+          <small class="form-error">
+          {% for error in field.errors %}
+            {{ error|striptags }}
+          {% endfor %}
+          </small>
+        {% endif %}
+      </div>
+      {% endfor %}
+
+      <button type="submit">Cadastrar</button>
+    </form>
+  </div>
+
+  <div class="form-container sign-in-container">
+    <br>
+    <form method="post" action="?modo=login">
+      {% csrf_token %}
+      <br>
+      <h1>Entrar</h1>
+      
+        {% if messages %}
+      <div class="messages-container" style="margin-right: -2vw;">
+        {% for message in messages %}
+        <div class="message {{ message.tags }}">
+          {{ message }}
+        </div>
+        {% endfor %}
+      </div>
+      <br>
+      {% endif %}
+            {% if login_error %}
+        <div class="form-error-general">
+          <span>{{ login_error }}</span>
+        </div>
+      {% endif %}
+
+      <input type="email" name="email" placeholder="Email" value="{{ login_email_value|default:'' }}" required />
+      <input type="password" name="senha" placeholder="Senha" required />
+      
+      <button type="submit">Entrar</button>
+    </form>
+  </div>
+
+  <div class="overlay-container">
+    <div class="overlay">
+      <div class="overlay-panel overlay-left">
+        <h1>OLÁ, SEJA BEM-VINDO!</h1>
+        <p>Já possui cadastro em nosso site? Faça login</p>
+        <button class="ghost" id="signIn">Login</button>
+      </div>
+      <div class="overlay-panel overlay-right">
+        <h1>SEJA BEM-VINDO DE VOLTA!</h1>
+        <p>Registre-se para acessar todos os recursos do site</p>
+        <button class="ghost" id="signUp">Cadastre-se</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const signUpButton = document.getElementById('signUp');
+  const signInButton = document.getElementById('signIn');
+  const container = document.getElementById('container');
+  const modoInicial = "{{ modo }}";
+
+  signUpButton.addEventListener('click', () => {
+    container.classList.add("right-panel-active");
+    window.history.replaceState(null, '', '?modo=cadastro');
+  });
+
+  signInButton.addEventListener('click', () => {
+    container.classList.remove("right-panel-active");
+    window.history.replaceState(null, '', '?modo=login');
+  });
+
+  // Ao carregar a página, mostra o modo correto
+  if (modoInicial === 'cadastro') {
+    container.classList.add("right-panel-active");
+  }
+</script>
+
+{% endblock %}

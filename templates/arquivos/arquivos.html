@@ -1,0 +1,597 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block content %}
+{% include "gestao/menu_lateral.html" %}
+
+<style>
+body {
+    background: linear-gradient(145deg, #0d0d0d, #190029, #3b0a45);
+    background-attachment: fixed;
+    color: #fff;
+    font-family: 'Poppins', sans-serif;
+}
+
+.arquivos-container {
+    margin-top: 8vh;
+    margin-left: 38vw;
+}
+
+.arquivos-botao-criar {
+    background-color: #9933FF;
+    color: white;
+    text-decoration: none;
+    padding: 10px 15px;
+    border-radius: 5px;
+    font-weight: bold;
+    border: none;
+    cursor: pointer;
+}
+
+.arquivos-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 0;
+    border-bottom: 1px solid #3c1e57;
+}
+
+.arquivos-link-nome {
+    color: white !important;
+    text-decoration: none;
+    font-size: 18px;
+    margin-left: 10px;
+}
+
+.arquivos-acoes a {
+    color: #9933FF;
+    text-decoration: none;
+    font-size: 14px;
+}
+
+form {
+    background-color: transparent;
+}
+
+/* ================================ */
+/* === FUNDO DOS MODAIS PADRÃO === */
+/* ================================ */
+#modalCriarPasta::backdrop,
+#modalEditarPasta::backdrop,
+#modalUpload::backdrop {
+    background: rgba(0, 0, 0, 0.8);
+    backdrop-filter: blur(5px);
+}
+
+#modalCriarPasta, #modalUpload, #modalEditarPasta {
+    margin: auto;
+    border: none;
+    padding: 0;
+    background: none;
+    box-shadow: none;
+    width: 90%;
+    max-width: 550px;
+    overflow-x: hidden;
+    background-color: transparent;
+}
+
+.modal-base {
+    border: none;
+    border-radius: 20px;
+    padding: 0;
+    background: none;
+    box-shadow: none;
+    width: 608px;
+    max-width: 90%;
+    background-color: transparent;
+}
+
+/* ================================ */
+/* === CONTEÚDO PADRÃO DO MODAL === */
+/* ================================ */
+.modal-base-content {
+    background-color: #252538;
+    border-radius: 20px;
+    padding: 2.5rem;
+    box-shadow: 0 0 25px rgba(168, 85, 247, 0.5);
+    border-left: 4px solid #a855f7;
+    color: white;
+    position: relative;
+    text-align: center;
+}
+
+/* Botão X */
+.modal-base-close {
+    position: absolute;
+    top: 15px;
+    right: 25px;
+    background: none;
+    border: none;
+    color: #fff;
+    font-size: 30px;
+    cursor: pointer;
+    line-height: 1;
+    opacity: 0.7;
+    transition: opacity 0.2s;
+}
+
+.modal-base-close:hover {
+    opacity: 1;
+}
+
+/* Título */
+.novo-titulo {
+    font-size: 28px;
+    color: #fff;
+    margin-bottom: 25px;
+    text-align: center;
+    font-weight: 700;
+}
+
+/* Campos */
+.form-field {
+    margin-bottom: 20px;
+    background-color: transparent;
+    text-align: left;
+    width: 100%;
+}
+
+/* Ajuste no label */
+.form-field label {
+    display: block;
+    text-align: left;
+    margin-bottom: 8px;
+    color: #fff;
+    font-weight: 500;
+    margin-left: 0;
+}
+
+/* Ajuste no input */
+#nomeModal,
+.modal-base-content input[type="file"] {
+    width: 100%;
+    padding: 12px 20px;
+    border-radius: 30px;
+    outline: none;
+    font-size: 16px;
+    background-color: #f5f5f5;
+    color: #000;
+    border: none;
+    box-sizing: border-box;
+    display: block;
+    margin: 0 auto;
+}
+
+/* Foco com brilho roxo */
+#nomeModal:focus {
+    border: 2px solid #a855f7;
+}
+
+/* Botões principais */
+#confirm-button-pasta,
+#confirm-button-pasta-editar,
+#confirm-button-upload {
+    background-color: #a855f7;
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 12px;
+    font-weight: 600;
+    font-size: 16px;
+    cursor: pointer;
+    transition: 0.3s;
+    text-transform: uppercase;
+    width: 140%;
+    margin-top: 15px;
+    margin-left: -0.5vw;
+}
+
+#confirm-button-pasta:hover,
+#confirm-button-pasta-editar:hover,
+#confirm-button-upload:hover {
+    background-color: #9933FF;
+    transform: translateY(-2px);
+}
+
+/* Botão voltar */
+.link-fechar {
+    background: none;
+    border: none;
+    color: #8300E1;
+    text-decoration: none;
+    font-weight: 500;
+    display: block;
+    margin-top: 25px;
+    text-align: center;
+    cursor: pointer;
+    font-size: 16px;
+    transition: color 0.3s;
+}
+
+.link-fechar:hover {
+    color: #a93bf8;
+}
+
+/* ================================ */
+/* === MODAL DE EXCLUSÃO === */
+/* ================================ */
+.modal-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.8);
+    backdrop-filter: blur(5px);
+    display: none;
+    justify-content: center;
+    align-items: center;
+    z-index: 999;
+}
+
+.modal-box {
+    background: #252538;
+    padding: 2.5rem;
+    border-radius: 20px;
+    width: 90%;
+    max-width: 420px;
+    text-align: center;
+    color: white;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1rem;
+    border-left: 4px solid #8300E1;
+}
+
+.modal-box-danger { background: #252538; }
+.text-danger { color: #ff4d4d; }
+.confirm-text { font-size: 1.1rem; line-height: 1.5; color: #f0f0f0; }
+.confirm-text strong { color: #ff8a8a; font-weight: 600; }
+.warning-text { color: #ffacac; font-size: 0.9rem; font-style: italic; line-height: 1.4; }
+
+.modal-buttons-horizontal {
+    display: flex;
+    justify-content: center;
+    gap: 1rem;
+    margin-top: 1rem;
+    width: 100%;
+}
+
+.btn-confirm-danger {
+    background-color: #a855f7;
+    color: white;
+    padding: 10px 24px;
+    border: none;
+    border-radius: 8px;
+    font-weight: bold;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color 0.2s;
+}
+
+.btn-confirm-danger:hover {
+    background-color: #9933FF;
+}
+
+.btn-cancel-danger {
+    background-color: #3f3f5a;
+    color: white;
+    padding: 10px 24px;
+    border: none;
+    border-radius: 8px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: background-color 0.2s;
+}
+
+.btn-cancel-danger:hover {
+    background-color: #37374e;
+}
+
+/* ================================ */
+/* === BOTÕES DE LISTAGEM === */
+/* ================================ */
+.action-buttons a,
+.action-buttons button {
+    text-decoration: none;
+    color: #fff;
+    padding: 5px 10px;
+    border-radius: 4px;
+    margin-left: 8px;
+    font-size: 0.9rem;
+}
+
+.btn-editar {
+    background-color: #585858;
+    border: none;
+    color: white;
+    cursor: pointer;
+    font-family: inherit;
+    padding: 5px 10px;
+    border-radius: 4px;
+    font-size: 0.9rem;
+}
+
+.btn-excluir {
+    background-color: #b91c1c;
+    border: none;
+    font-family: inherit;
+    cursor: pointer;
+    color: white;
+    padding: 5px 10px;
+    border-radius: 4px;
+    font-size: 0.9rem;
+    vertical-align: middle;
+    margin-left: 8px;
+}
+
+.btn-excluir:hover {
+    background-color: #EF4444;
+    text-decoration: none;
+}
+
+
+</style>
+
+<div class="arquivos-container">
+
+    <div class="arquivos-topo">
+        <h1 class="arquivos-titulo">
+            <img src="{% static 'images/arquivos.png' %}" alt="Ícone Arquivos" class="arquivos-icone-titulo">
+            Arquivos
+        </h1>
+
+        <button id="abrirModalBtn" class="arquivos-botao-criar">
+            + Criar Pasta
+        </button>
+    </div>
+
+    <section class="arquivos-secao">
+        <ul class="arquivos-lista">
+            {% for pasta in pastas_db %}
+                <li class="arquivos-item">
+                    <div class="arquivos-item-info">
+                        <img src="{% static 'images/pasta.png' %}" alt="Pasta" class="arquivos-icone-pasta">
+                        <a href="{% url 'arquivos:ver_pasta' pasta.id %}" class="arquivos-link-nome">{{ pasta.nome }}</a>
+                    </div>
+                    <div class="arquivos-acoes">
+                        <button class="btn-editar" 
+                                data-id-pasta="{{ pasta.id }}" 
+                                data-nome-pasta="{{ pasta.nome }}"
+                                data-url-update="{% url 'arquivos:editar_pasta' pasta.id %}">
+                            Editar
+                        </button>
+                        <button type="button" 
+                                class="btn-excluir"
+                                onclick="abrirDeletePastaModal(
+                                    '{% url 'arquivos:excluir_pasta' pasta.id %}',
+                                    '{{ pasta.nome|escapejs }}'
+                                )">
+                            Excluir
+                        </button>
+                    </div>
+                </li>
+            {% empty %}
+                <li class="arquivos-item">Nenhuma pasta criada ainda.</li>
+            {% endfor %}
+        </ul>
+    </section>
+
+</div>
+
+<dialog id="modalCriarPasta" class="modal-base">
+    <div class="modal-base-content">
+        
+        <button class="modal-base-close" id="fecharModalX">&times;</button>
+        
+        <div class="conteudo-pasta">
+            <h2 class="novo-titulo">Criar Nova Pasta</h2>
+            
+            <form action="{% url 'arquivos:criar_pasta' %}" method="POST" id="pasta-form">
+                {% csrf_token %}
+                
+                <div class="form-field">
+                    <label for="nomeModal">Nome da Pasta:</label>
+                    <input type="text" name="nome" id="nomeModal" required>
+                </div>
+
+                <button type="submit" id="confirm-button-pasta">Criar Pasta</button>
+            </form>
+            
+        </div>
+    </div>
+</dialog>
+
+
+<dialog id="modalEditarPasta" class="modal-base">
+    <div class="modal-base-content">
+        <button class="modal-base-close" id="fecharModalEditarPastaX">&times;</button>
+        <div class="conteudo-pasta">
+            <h2 class="novo-titulo">Editar Pasta</h2>
+            <form method="POST" id="formEditarPasta">
+                {% csrf_token %}
+                <div class="form-field">
+                    <label for="nomePastaEditar">Nome da Pasta:</label>
+                    <input type="text" name="nome" id="nomePastaEditar" required style="width: 100%; padding: 12px 20px; border: 2px solid #ccc; border-radius: 30px; outline: none; font-size: 16px; background-color: #f5f5f5; color: #000;">
+                </div>
+                <button type="submit" id="confirm-button-pasta-editar" style="background-color: #a855f7; color: #fff; border: none; border-radius: 8px; padding: 12px; font-weight: 600; font-size: 16px; cursor: pointer; transition: 0.3s; text-transform: uppercase; width: 100%; margin-top: 10px;">Salvar Alterações</button>
+            </form>
+            <button id="fecharModalEditarPastaVoltar" class="link-fechar">
+
+            </button>
+        </div>
+    </div>
+</dialog>
+
+<script>
+    // 1. Obter referências aos elementos do DOM (MODAL CRIAR)
+    const abrirModalBtn = document.getElementById('abrirModalBtn');
+    const modal = document.getElementById('modalCriarPasta');
+    // const fecharModalVoltarBtn = document.getElementById('fecharModalVoltar'); // REMOVIDO
+    const fecharModalXBtn = document.getElementById('fecharModalX');
+
+    // 2. Abrir o modal ao clicar no botão "+ Criar Pasta"
+    abrirModalBtn.addEventListener('click', () => {
+        modal.showModal();
+    });
+
+    // 3. Fechar o modal ao clicar no botão "Voltar para Arquivos"
+    // Bloco removido
+    /*
+    fecharModalVoltarBtn.addEventListener('click', () => {
+        modal.close();
+    });
+    */
+
+    // 4. Fechar o modal ao clicar no botão 'X'
+    fecharModalXBtn.addEventListener('click', () => {
+        modal.close();
+    });
+
+    // Opcional: Fechar ao clicar no backdrop
+    modal.addEventListener('click', (event) => {
+        if (event.target === modal) {
+            modal.close();
+        }
+    });
+
+    // --- LÓGICA PARA MODAL DE EXCLUSÃO DE PASTA ---
+    function abrirDeletePastaModal(deleteUrl, pastaName) {
+        const deleteModal = document.getElementById("deletePastaModal");
+        document.getElementById("deletePastaName").textContent = `"${pastaName}"`;
+        document.getElementById("confirmDeletePastaLink").href = deleteUrl;
+        deleteModal.style.display = "flex";
+    }
+
+    function fecharDeletePastaModal() {
+        document.getElementById("deletePastaModal").style.display = "none";
+    }
+
+// Espera a página carregar completamente antes de executar o código
+document.addEventListener('DOMContentLoaded', () => {
+
+    // --- Parte 1: Preparando as ferramentas (MODAL EDITAR) ---
+
+    // Pega os elementos do modal pelos "apelidos" (IDs) que demos a eles no HTML
+    const modalEditar = document.getElementById('modalEditarPasta');
+    const formEditar = document.getElementById('formEditarPasta');
+    const inputNomeEditar = document.getElementById('nomePastaEditar');
+    
+    // Pega os botões de fechar específicos deste modal
+    const fecharModalEditarPastaX = document.getElementById('fecharModalEditarPastaX');
+    const fecharModalEditarPastaVoltar = document.getElementById('fecharModalEditarPastaVoltar');
+
+    // Adiciona listeners para fechar o modal
+    fecharModalEditarPastaX.addEventListener('click', () => modalEditar.close());
+    fecharModalEditarPastaVoltar.addEventListener('click', () => modalEditar.close());
+    modalEditar.addEventListener('click', (event) => {
+        if (event.target === modalEditar) {
+            modalEditar.close();
+        }
+    });
+
+    // --- Parte 2: Lógica para ABRIR o modal ---
+
+    // Encontra TODOS os botões que têm a classe 'btn-editar' na página
+    document.querySelectorAll('.btn-editar').forEach(button => {
+        
+        // Para cada botão encontrado, adiciona um "escutador" de cliques
+        button.addEventListener('click', (event) => {
+            
+            // Pega os dados que guardamos nos atributos 'data-*' do botão que foi clicado
+            const nomeAtual = button.dataset.nomePasta;
+            const urlUpdate = button.dataset.urlUpdate;
+
+            // Agora, usamos esses dados para configurar o modal:
+            
+            // 1. Coloca o nome atual da pasta dentro do campo de texto
+            inputNomeEditar.value = nomeAtual; 
+            
+            // 2. Define o atributo 'action' do formulário com a URL correta para o update
+            formEditar.action = urlUpdate; 
+
+            // 3. Finalmente, manda o modal aparecer na tela!
+            modalEditar.showModal();
+        });
+    });
+
+    // --- Parte 3: Lógica para SALVAR as alterações (***VERSÃO CORRIGIDA***) ---
+
+    // Adiciona um "escutador" ao formulário para quando ele for enviado (clique no botão "Salvar")
+    formEditar.addEventListener('submit', (event) => {
+        // Previne o comportamento padrão do formulário, que é recarregar a página.
+        event.preventDefault(); 
+
+        // Pega a URL e os dados do formulário
+        const url = formEditar.action;
+        const formData = new FormData(formEditar);
+        const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+
+        // A "mágica" do envio em segundo plano acontece aqui com o 'fetch'
+        fetch(url, {
+            method: 'POST',
+            body: formData,
+            headers: {
+                'X-CSRFToken': csrfToken
+            }
+        })
+        .then(response => {
+            // O response.json() vai ler tanto o 200 OK quanto o 400 Bad Request
+            return response.json().then(data => {
+                // Se a resposta NÃO foi OK (ex: 400), nós 'jogamos' um erro
+                // para o .catch() poder pegar, usando a 'message' da sua view.
+                if (!response.ok) {
+                    throw new Error(data.message || 'Erro do servidor');
+                }
+                // Se foi 200 OK, apenas passamos os dados adiante.
+                return data; 
+            });
+        }) 
+        .then(data => {
+            // 'data' é o objeto JSON que o seu servidor enviou de volta
+            
+            // *** AQUI ESTÁ A MUDANÇA PRINCIPAL ***
+            // Trocamos 'data.success' por 'data.status === "success"'
+            if (data.status === 'success') {
+                // Se o servidor disse que deu tudo certo
+                modalEditar.close(); // Fecha o modal
+                window.location.reload(); // Recarrega a página 
+            } else {
+                // Se o servidor disse que deu erro (ex: data.status === 'error')
+                // Trocamos 'data.error' por 'data.message'
+                alert('Erro ao atualizar: ' + (data.message || 'Erro desconhecido.')); 
+            }
+        })
+        .catch(error => {
+            // Se houver um erro de rede ou o erro que 'jogamos' acima
+            console.error('Erro na requisição:', error);
+            alert('Erro: ' + error.message);
+        });
+    });
+});
+</script>
+
+
+<div id="deletePastaModal" class="modal-overlay">
+    <div class="modal-box modal-box-danger">
+        <h2 class="text-danger">Confirmar Exclusão</h2>
+        
+        <p class="confirm-text">
+            Você tem certeza que deseja excluir permanentemente a pasta: 
+            <br>
+            <strong id="deletePastaName">"nome da pasta"</strong>?
+        </p>
+    
+        <p class="warning-text">
+            <strong>Atenção:</strong> Todos os arquivos dentro desta pasta também serão excluídos. Esta ação não pode ser desfeita.
+        </p>
+        
+        <div class="modal-buttons-horizontal">
+            <button type="button" class="btn-cancel-danger" onclick="fecharDeletePastaModal()">Cancelar</button>
+            <a href="#" id="confirmDeletePastaLink" class="btn-confirm-danger">Sim, Excluir</a>
+        </div>
+    </div>
+</div>
+{% endblock %}
